@@ -30,7 +30,8 @@ func (s *Store) ContinueSeries(ctx context.Context, userID int64) ([]media.Item,
 }
 
 func (s *Store) continueSeries(ctx context.Context, userID int64, scope any, useSeriesTime bool) ([]media.Item, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.series_id,max(p.updated_at) FROM tv_episodes e JOIN media_items m ON m.id=e.media_id
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.series_id,max(p.updated_at),s.poster_key FROM tv_episodes e JOIN media_items m ON m.id=e.media_id
+ JOIN tv_series s ON s.id=e.series_id
  JOIN visible_playback_progress p ON p.media_id=m.id WHERE m.missing=0 AND p.user_id=? AND (p.position>0 OR p.watched=1)
  AND `+libraryVisible("m.library_id")+` AND `+resumeLibraryFilter+`
  AND EXISTS (SELECT 1 FROM tv_episodes available JOIN media_items entry ON entry.id=available.media_id
@@ -40,11 +41,14 @@ func (s *Store) continueSeries(ctx context.Context, userID int64, scope any, use
 	if err != nil {
 		return nil, err
 	}
-	type recentSeries struct{ id, updated int64 }
+	type recentSeries struct {
+		id, updated int64
+		poster      string
+	}
 	var series []recentSeries
 	for rows.Next() {
 		var entry recentSeries
-		if err := rows.Scan(&entry.id, &entry.updated); err != nil {
+		if err := rows.Scan(&entry.id, &entry.updated, &entry.poster); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -64,6 +68,7 @@ func (s *Store) continueSeries(ctx context.Context, userID int64, scope any, use
 		if item := television.ResumeEpisode(items); item != nil && !item.Watched {
 			if useSeriesTime {
 				item.LastPlayedAt = entry.updated
+				item.SeriesPosterKey = entry.poster
 			}
 			result = append(result, *item)
 		}

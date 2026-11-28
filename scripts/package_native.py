@@ -68,7 +68,8 @@ def main():
         subprocess.run(['go', 'build', '-trimpath', '-o', str(stage / 'dinosaur-history'),
                         './cmd/dinosaur-history'], cwd=root, env=environment, check=True)
         copy_ffmpeg(args.ffmpeg_archive, stage)
-        for name in ('dinosaur.service', 'dinosaur.env.example', 'install.py'):
+        for name in ('dinosaur.service', 'dinosaur.env.example', 'install.py',
+                     'disk-health.py', 'dinosaur-disk-health.service', 'dinosaur-disk-health.timer'):
             shutil.copy2(root / 'deploy' / 'native' / name, stage / name)
         (stage / 'VERSION').write_text(version + '\n')
         manifest = {

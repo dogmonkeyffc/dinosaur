@@ -120,6 +120,7 @@ func (s *Server) continueWatching(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range items {
 		setPosterURL(&items[i])
+		items[i].SeriesPosterURL = seriesPosterURL(items[i].SeriesID, items[i].SeriesPosterKey)
 	}
 	writeJSON(w, 200, map[string]any{"items": items})
 }

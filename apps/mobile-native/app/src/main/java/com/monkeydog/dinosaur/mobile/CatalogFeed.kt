@@ -12,24 +12,36 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 internal class CatalogFeed(private val activity: MainActivity, private val artwork: PhoneArtwork) {
-    fun continueShelf(items: List<JSONObject>, api: Api, play: (JSONObject) -> Unit) =
-        shelf("继续观看", items.take(8), api, play).apply { setPadding(0, activity.ui(16), 0, activity.ui(18)) }
+    fun continueShelf(items: List<JSONObject>, api: Api, play: (JSONObject) -> Unit): View {
+        val cards = items.distinctBy { item ->
+            val series = item.optLong("series_id")
+            if (series > 0) "series:$series" else "media:${item.getLong("id")}"
+        }.take(8).map { item ->
+            if (item.optLong("series_id") <= 0) item else JSONObject(item.toString()).apply {
+                put("title", item.optString("series_title").ifBlank { item.getString("title") })
+                put("poster_url", item.optString("series_poster_url"))
+            }
+        }
+        return shelf("继续观看", cards, api, titleLines = 2, open = play).apply {
+            setPadding(0, activity.ui(16), 0, activity.ui(18))
+        }
+    }
 
     fun home(
         body: LinearLayout, title: String, items: List<JSONObject>, api: Api,
         open: (JSONObject) -> Unit,
     ) = with(activity) {
-        if (items.isNotEmpty()) body.addWithGap(shelf(title, items.take(10), api, open), ui(28))
+        if (items.isNotEmpty()) body.addWithGap(shelf(title, items.take(10), api, open = open), ui(28))
         items.firstOrNull { it.optString("poster_url").let { url -> url.isNotBlank() && url != "null" } }?.let { item ->
             body.addView(feature(item, api, open), LinearLayout.LayoutParams(-1, -2).apply {
                 setMargins(ui(24), ui(28), ui(24), 0)
             })
         }
-        if (items.size > 10) body.addWithGap(shelf("更多内容", items.drop(10), api, open), ui(28))
+        if (items.size > 10) body.addWithGap(shelf("更多内容", items.drop(10), api, open = open), ui(28))
     }
 
     private fun shelf(
-        title: String, items: List<JSONObject>, api: Api, open: (JSONObject) -> Unit,
+        title: String, items: List<JSONObject>, api: Api, titleLines: Int = 1, open: (JSONObject) -> Unit,
     ) = with(activity) {
         column().apply {
             addView(phoneText(title, 21, bold = true).apply {
@@ -42,7 +54,7 @@ internal class CatalogFeed(private val activity: MainActivity, private val artwo
                     gravity = Gravity.TOP
                     setPadding(ui(24), 0, ui(24), 0)
                     items.forEachIndexed { index, item ->
-                        addView(card(item, api, width, open), LinearLayout.LayoutParams(width, -2).apply {
+                        addView(card(item, api, width, open, titleLines), LinearLayout.LayoutParams(width, -2).apply {
                             if (index > 0) leftMargin = ui(12)
                         })
                     }
@@ -70,12 +82,13 @@ internal class CatalogFeed(private val activity: MainActivity, private val artwo
             }
         }
 
-    private fun card(item: JSONObject, api: Api, width: Int, open: (JSONObject) -> Unit) = with(activity) {
+    private fun card(item: JSONObject, api: Api, width: Int, open: (JSONObject) -> Unit, titleLines: Int = 1) = with(activity) {
         val title = item.getString("title")
         column().apply {
             addView(artwork.poster(item, api), LinearLayout.LayoutParams(width, (width * 1.5).roundToInt()))
             addWithGap(phoneText(title, 14).apply {
-                setSingleLine(true)
+                maxLines = titleLines
+                minLines = titleLines
                 ellipsize = TextUtils.TruncateAt.END
             }, ui(9))
             contentDescription = title

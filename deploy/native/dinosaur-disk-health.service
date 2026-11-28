@@ -1,0 +1,7 @@
+[Unit]
+Description=Collect Dinosaur disk health snapshot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/dinosaur/current/disk-health.py --output %h/.cache/dinosaur/disk-health.json
+UMask=0077

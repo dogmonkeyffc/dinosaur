@@ -21,6 +21,8 @@ type Item struct {
 	Type             string          `json:"type"`
 	SeriesID         int64           `json:"series_id,omitempty"`
 	SeriesTitle      string          `json:"series_title,omitempty"`
+	SeriesPosterKey  string          `json:"-"`
+	SeriesPosterURL  string          `json:"series_poster_url,omitempty"`
 	SeasonNumber     int             `json:"season_number,omitempty"`
 	EpisodeNumber    int             `json:"episode_number,omitempty"`
 	EpisodeEnd       int             `json:"episode_end,omitempty"`

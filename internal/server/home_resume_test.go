@@ -71,6 +71,10 @@ func TestHomeResumeMergesTypesAndFiltersVisibleLibraries(t *testing.T) {
 	}
 	first := indexed(series, "Show/S01E01.mp4", true)
 	next := indexed(series, "Show/S01E02.mp4", true)
+	poster := strings.Repeat("a", 64)
+	if _, err := db.DB.Exec(`UPDATE tv_series SET poster_key=? WHERE id=(SELECT series_id FROM tv_episodes WHERE media_id=?)`, poster, first); err != nil {
+		t.Fatal(err)
+	}
 	movie := indexed(movies, "Movie.mp4", false)
 	clip := indexed(videos, "Clip.mp4", false)
 	save(movie, 80, false)
@@ -99,6 +103,14 @@ func TestHomeResumeMergesTypesAndFiltersVisibleLibraries(t *testing.T) {
 	if len(items) != 3 || items[0].ID != next || items[0].Position != 0 || items[0].LastPlayedAt != 90 ||
 		items[1].ID != movie || items[2].ID != clip {
 		t.Fatalf("unexpected resume order: %+v", items)
+	}
+	seriesItem := items[0]
+	if seriesItem.SeriesTitle != "Show" || seriesItem.SeriesPosterURL != fmt.Sprintf("/api/series/%d/poster?v=%s", seriesItem.SeriesID, poster) {
+		t.Fatalf("missing series artwork or title: %+v", seriesItem)
+	}
+	save(next, 95, false)
+	if partial := read("type=all&library_ids=" + ids); len(partial) != 3 || partial[0].ID != next || partial[0].Position != 20 {
+		t.Fatalf("series resume lost its episode or progress: %+v", partial)
 	}
 	if len(read("type=all&library_ids=")) != 0 {
 		t.Fatal("explicit empty scope returned items")

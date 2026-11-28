@@ -69,6 +69,20 @@ form fieldset:not(.MuiOutlinedInput-notchedOutline) {
   gap: 1rem;
 }
 
+.disk-health {
+  margin-top: 2rem;
+}
+
+.disk-health-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+}
+
+.disk-health-facts dd {
+  margin: 0;
+}
+
 .library-card,
 .disk-card,
 .account-card,

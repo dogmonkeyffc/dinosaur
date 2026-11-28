@@ -98,7 +98,7 @@ internal class MediaDetails(
         }
     }
 
-    private fun series(id: Long, title: String, back: () -> Unit, offset: Int = 0): Unit = with(activity) {
+    private fun series(id: Long, title: String, back: () -> Unit, offset: Int = 0, season: Int? = null): Unit = with(activity) {
         page(title, back)
         val client = api
         task({ client.request("/api/series/$id") }) { data ->
@@ -111,45 +111,19 @@ internal class MediaDetails(
                 if (year > 0) addView(phoneText(year.toString(), 16, PHONE_MUTED))
                 if (overview.isNotBlank()) addWithGap(phoneText(overview, 18), dp(8))
             })
-            data.optJSONObject("resume")?.let { episode ->
+            val resume = data.optJSONObject("resume")
+            var selectedSeason = season ?: resume?.optInt("season_number")
+            resume?.let { episode ->
                 val verb = if (episode.optDouble("position", 0.0) > 0 && !episode.optBoolean("watched")) "继续观看" else "播放"
                 content.addWithGap(primary("$verb · ${episode.getString("title")}") {
                     val position = detailScroll().scrollY
-                    play(episode.getLong("id")) { series(id, title, back, position) }
+                    play(episode.getLong("id")) { series(id, title, back, position, selectedSeason) }
                 }, dp(14), -2)
             }
-            val seasons = data.rows("seasons").filter { it.optInt("number", -1) >= 0 }.map { season ->
-                val number = season.getInt("number")
-                val poster = season.optString("poster_url")
-                JSONObject().put("number", number).put("title", seasonName(number)).put("poster_url", poster)
-            }
-            grid(seasons, client) { selected ->
+            content.addWithGap(seriesEpisodes(data.rows("seasons"), selectedSeason, { selectedSeason = it }) { item ->
                 val position = detailScroll().scrollY
-                season(id, title, selected.getInt("number"), { series(id, title, back, position) })
-            }
-            if (seasons.isEmpty()) label("暂无季度")
-            restoreDetailScroll(offset)
-        }
-    }
-
-    private fun season(id: Long, title: String, number: Int, back: () -> Unit, offset: Int = 0): Unit = with(activity) {
-        page(seasonName(number), back)
-        val client = api
-        task({ client.request("/api/series/$id") }) { data ->
-            val series = data.getJSONObject("series")
-            val selected = data.rows("seasons").firstOrNull { it.optInt("number") == number }
-            val episodes = selected?.rows("episodes").orEmpty()
-            val cover = JSONObject().put("title", series.optString("title"))
-                .put("poster_url", selected?.optString("poster_url").orEmpty())
-                .put("metadata", series.optJSONObject("metadata"))
-            content.addView(seasonSummary(cover, title, episodes, artwork, client))
-            episodes.forEach { item ->
-                content.addWithGap(episodeRow(item) {
-                    val position = detailScroll().scrollY
-                    play(item.getLong("id")) { season(id, title, number, back, position) }
-                }, ui(10))
-            }
-            if (episodes.isEmpty()) label("暂无分集")
+                play(item.getLong("id")) { series(id, title, back, position, selectedSeason) }
+            }, ui(16))
             restoreDetailScroll(offset)
         }
     }
@@ -182,6 +156,4 @@ internal class MediaDetails(
     private fun MainActivity.restoreDetailScroll(offset: Int) {
         if (offset > 0) detailScroll().apply { post { scrollTo(0, offset) } }
     }
-
-    private fun seasonName(number: Int) = if (number == 0) "特别篇" else "第 $number 季"
 }

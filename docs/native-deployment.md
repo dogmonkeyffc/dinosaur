@@ -69,3 +69,17 @@ DINOSAUR_COOKIE_SECURE=true
 保存后执行 `systemctl --user restart dinosaur.service`。启用此配置后，浏览器统一使用上述 HTTPS 域名登录。若域名可以打开页面，但登录提示“访问地址与服务器配置不一致”，先检查这两个配置是否生效；不要关闭 Origin 校验，也不要直接信任客户端传来的转发头。
 
 更新时上传新的发布包并再次运行安装器即可。备份应先停止服务，再复制整个 `~/.cache/dinosaur/` 和 `dinosaur.env`。回退程序版本可以把 `current` 切回旧目录后重启，但需要确认数据库兼容性；恢复旧数据库应使用对应版本的完整备份。
+
+## 硬盘健康
+
+Web「系统设置」读取 `DINOSAUR_DATA_DIR/disk-health.json`。采集器每 15 分钟读取一次 SMART，并按物理盘归并分区的挂载点。机械盘处于休眠时跳过 SMART 查询。超过 45 分钟的快照会标记为过期。
+
+在已安装 `smartmontools` 且部署账号有非交互式 `smartctl` 权限的 NAS 上，启用独立用户定时器。仅采集器调用 `sudo -n /usr/sbin/smartctl`，Dinosaur 服务继续使用普通账号。自定义数据目录时，将采集服务的 `--output` 改为该目录中的 `disk-health.json`。
+
+```bash
+cd ~/.local/share/dinosaur/current
+install -m 644 dinosaur-disk-health.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start dinosaur-disk-health.service
+systemctl --user enable --now dinosaur-disk-health.timer
+```

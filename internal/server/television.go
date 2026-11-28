@@ -18,9 +18,14 @@ func (s *Server) mountTelevision(mux *http.ServeMux) {
 }
 
 func setSeriesPoster(item *television.Series) {
-	if validPosterKey(item.PosterKey) {
-		item.PosterURL = "/api/series/" + strconv.FormatInt(item.ID, 10) + "/poster?v=" + item.PosterKey
+	item.PosterURL = seriesPosterURL(item.ID, item.PosterKey)
+}
+
+func seriesPosterURL(id int64, key string) string {
+	if id > 0 && validPosterKey(key) {
+		return "/api/series/" + strconv.FormatInt(id, 10) + "/poster?v=" + key
 	}
+	return ""
 }
 
 func (s *Server) listSeries(w http.ResponseWriter, r *http.Request) {

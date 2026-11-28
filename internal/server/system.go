@@ -3,12 +3,25 @@ package server
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"dinosaur/internal/disk"
+	"dinosaur/internal/disk/local"
 )
 
 func (s *Server) mountSystem(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/system/disks", s.require(true, http.HandlerFunc(s.diskUsage)))
+	mux.Handle("GET /api/admin/system/disk-health", s.require(true, http.HandlerFunc(s.diskHealth)))
+}
+
+func (s *Server) diskHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	report, err := local.DiskHealth(s.config.DataDir, time.Now())
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
 }
 
 func (s *Server) diskUsage(w http.ResponseWriter, r *http.Request) {

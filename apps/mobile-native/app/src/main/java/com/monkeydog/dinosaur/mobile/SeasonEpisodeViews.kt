@@ -8,31 +8,33 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import com.monkeydog.dinosaur.android.Api
+import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
 private val episodeCode = Regex("S\\d+E\\d+(?:\\s*[-–]\\s*E?\\d+)?", RegexOption.IGNORE_CASE)
 
-internal fun MainActivity.seasonSummary(
-    series: JSONObject, fallbackTitle: String, episodes: List<JSONObject>, artwork: PhoneArtwork, client: Api,
-) = phoneRow().apply {
-    setPadding(0, ui(6), 0, ui(14))
-    val name = series.optJSONObject("metadata")?.optString("title").orEmpty().ifBlank { fallbackTitle }
-    if (series.optString("poster_url").let { it.isNotBlank() && it != "null" }) {
-        addView(artwork.poster(series, client, 14), LinearLayout.LayoutParams(ui(68), ui(102)).apply {
-            rightMargin = ui(18)
-        })
+internal fun MainActivity.seriesEpisodes(
+    seasons: List<JSONObject>, initial: Int?, select: (Int) -> Unit, play: (JSONObject) -> Unit,
+) = column().apply {
+    val byNumber = seasons.filter { it.optInt("number", -1) >= 0 }.associateBy { it.getInt("number") }
+    val first = initial?.takeIf(byNumber::containsKey) ?: byNumber.keys.firstOrNull { it > 0 } ?: byNumber.keys.firstOrNull()
+    if (first == null) {
+        addView(phoneText("暂无分集", 16, PHONE_MUTED))
+        return@apply
     }
-    addView(column().apply {
-        addView(phoneText(name, 26, bold = true))
-        if (episodes.isNotEmpty()) {
-            val watched = episodes.count { it.optBoolean("watched") }
-            val count = "${episodes.size} 集"
-            val summary = if (watched > 0) "$count · 已看 $watched 集" else count
-            addWithGap(phoneText(summary, 15, PHONE_MUTED), ui(8))
+    val tabs = byNumber.keys.map { number ->
+        JSONObject().put("id", number).put("name", if (number == 0) "特别篇" else "第 $number 季")
+    }
+    fun render(number: Int) {
+        select(number)
+        removeAllViews()
+        if (tabs.size > 1) addView(libraryTabs(tabs, number.toLong(), { render(it.toInt()) }))
+        byNumber.getValue(number).rows("episodes").forEach { item ->
+            addWithGap(episodeRow(item) { play(item) }, ui(10))
         }
-    }, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+    render(first)
 }
 
 internal fun MainActivity.episodeRow(item: JSONObject, play: () -> Unit) = column().apply {

@@ -2,6 +2,7 @@ import { Button, Card, LinearProgress } from '@mui/material';
 import { ErrorMessage, Heading, Loading } from '../components/common';
 import { bytes } from '../lib/format';
 import { useResource } from '../lib/hooks';
+import { DiskHealth } from './DiskHealth';
 
 interface Disk {
   mount_point: string;
@@ -67,6 +68,7 @@ export function SystemPage() {
             );
           })}
       </div>
+      <DiskHealth />
     </section>
   );
 }

@@ -1,10 +1,12 @@
-import { Button, Card } from '@mui/material';
+import { Alert, Box, Button, Card } from '@mui/material';
 import { useState } from 'react';
 import { ErrorMessage, Loading, Modal } from '../components/common';
 import { FormInput } from '../components/FormInput';
 import { api } from '../lib/api';
 import { useAction, useResource } from '../lib/hooks';
 import type { User } from '../lib/types';
+import { AccountLibraryDialog } from './AccountLibraryDialog';
+import { AccountPasswordDialog } from './AccountPasswordDialog';
 
 type Account = User & { disabled: boolean };
 const endpoint = '/api/admin/users';
@@ -14,6 +16,16 @@ export function AccountManagement({ currentID }: { currentID: number }) {
   const action = useAction();
   const [creating, setCreating] = useState(false);
   const [changing, setChanging] = useState<Account>();
+  const [editing, setEditing] = useState<{ user: Account; type: 'password' | 'libraries' }>();
+  const [notice, setNotice] = useState('');
+  const edit = (user: Account, type: 'password' | 'libraries') => {
+    setNotice('');
+    setEditing({ user, type });
+  };
+  const saved = (message: string) => {
+    setEditing(undefined);
+    setNotice(message);
+  };
   const close = () => {
     if (action.busy) return;
     setCreating(false);
@@ -30,19 +42,32 @@ export function AccountManagement({ currentID }: { currentID: number }) {
       <ErrorMessage error={resource.error} />
       {resource.error && <Button onClick={resource.reload}>重试</Button>}
       {resource.loading && !resource.data && <Loading />}
+      {notice && <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>}
       <ul className="device-list">
         {resource.data?.users.map((user) => (
           <li key={user.id}>
             <div>
               <strong>{user.username}{user.id === currentID ? '（当前账号）' : ''}</strong>
-              <span>{user.role === 'admin' ? '管理员' : '普通账号'}{user.disabled ? ' · 已停用' : ''}</span>
+              <span>{user.role === 'admin' ? '管理员' : '普通账号'} · {user.disabled ? '已停用' : '已启用'}</span>
             </div>
             {user.id !== currentID && (
-              <Button onClick={() => setChanging(user)}>{user.disabled ? '启用' : '停用'}</Button>
+              <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+                <Button onClick={() => edit(user, 'password')}>重置密码</Button>
+                {user.role === 'user' && <Button onClick={() => edit(user, 'libraries')}>媒体库权限</Button>}
+                <Button onClick={() => setChanging(user)}>{user.disabled ? '启用' : '停用'}</Button>
+              </Box>
             )}
           </li>
         ))}
       </ul>
+      {editing?.type === 'password' && (
+        <AccountPasswordDialog path={`${endpoint}/${editing.user.id}/password`} username={editing.user.username}
+          close={() => setEditing(undefined)} saved={() => saved('密码已重置')} />
+      )}
+      {editing?.type === 'libraries' && (
+        <AccountLibraryDialog path={`${endpoint}/${editing.user.id}/libraries`} username={editing.user.username}
+          close={() => setEditing(undefined)} saved={() => saved('媒体库权限已保存')} />
+      )}
       {creating && (
         <Modal title="添加账号" close={close}>
           <form onSubmit={(event) => {

@@ -29,6 +29,9 @@ internal class TvOptions(
     private var quality = "auto"
     private var audio: Int? = null
     private var automatic = true
+    private var explicitSubtitle = false
+    private var remux = false
+    private var recovered = false
     var subtitle: Int? = null
         private set
     var speed = 1f
@@ -41,17 +44,25 @@ internal class TvOptions(
         audio = null
         subtitle = null
         automatic = true
+        explicitSubtitle = false
+        remux = false
+        if (recovered) mode = "auto"
+        recovered = false
     }
 
-    fun query(start: Long?) = buildString {
-        append("mode=$mode&quality=$quality&start=${(start ?: 0L) / 1000.0}")
-        audio?.let { append("&audio=$it") }
-        if (automatic) append("&subtitle=auto")
-        else if (burn) append("&subtitle=$subtitle")
+    fun policy() = TvStreamPolicy(
+        mode, quality, audio, subtitle.takeIf { burn }, automatic, remux,
+    )
+
+    fun retryAudio() {
+        remux = true
+        if (burn && !explicitSubtitle) automatic = true
+        activity.message("正在转换音频，保留原画")
     }
 
     fun fallback(): Boolean {
         if (mode == "compatible") return false
+        recovered = true
         mode = "compatible"
         activity.message("正在切换到兼容模式")
         return true
@@ -82,6 +93,7 @@ internal class TvOptions(
                 val index = choices[it].getInt("index")
                 if (index != currentAudio) {
                     audio = index
+                    if (burn && !explicitSubtitle) automatic = true
                     if (mode == "original") mode = "auto"
                     reopen()
                 }
@@ -93,13 +105,15 @@ internal class TvOptions(
             controls.pick("字幕", listOf("关闭字幕") + choices.map { it.getString("label") }, selected) {
                 val wasBurn = burn
                 subtitle = choices.getOrNull(it - 1)?.getInt("id")
-                if (burn) activity.message("图片字幕将通过兼容转码显示")
+                explicitSubtitle = true
                 if (wasBurn || burn) reopen() else captionsChanged()
             }
         }
         controls.option("播放方式", R.drawable.player_mode) {
             controls.pick("播放方式", labels, modes.indexOf(mode)) {
                 mode = modes[it]
+                recovered = false
+                remux = false
                 if (mode == "original") {
                     audio = null
                     quality = "auto"

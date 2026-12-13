@@ -2,14 +2,16 @@ package com.monkeydog.dinosaur.tv
 
 import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.monkeydog.dinosaur.android.Api
-import com.monkeydog.dinosaur.android.playback
 import com.monkeydog.dinosaur.android.savePlaybackProgress
 import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
@@ -75,9 +77,9 @@ internal class TvPlayback(
         previous = 0
         ended = false
         if (advance) options.resetTracks()
-        val query = options.query(start)
+        val policy = options.policy()
         controls.loading()
-        activity.task(page, { api.playback(mediaId, query) }, {
+        activity.task(page, { api.tvStream(mediaId, start, policy) }, {
             if (request == revision) controls.failure(it.message ?: "无法播放") { open(id, start, autoplay = autoplay) }
         }) { result ->
             if (request == revision) {
@@ -88,7 +90,9 @@ internal class TvPlayback(
         }
     }
 
-    private fun prepare(result: JSONObject, requested: Long?, autoplay: Boolean) {
+    private fun prepare(stream: TvNativeStream, requested: Long?, autoplay: Boolean) {
+        val result = stream.info
+        if (stream.skippedBitmap) activity.message("当前音轨需转换，已关闭图片字幕，可在字幕菜单重新开启")
         info = result
         val item = result.getJSONObject("item")
         val start = requested ?: (result.optDouble("resume_position", 0.0) * 1000).toLong()
@@ -114,7 +118,29 @@ internal class TvPlayback(
             if (next > 0) ::next else null, if (previous > 0) ::previous else null,
             ::toggle, ::seek, ::seekTo, options,
         )
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
+            .build()
+        var checkedTracks = false
+        fun remuxAudio() {
+            if (media !== player) return
+            options.retryAudio()
+            val resume = position().takeIf { it > 0 } ?: start
+            open(id, resume)
+        }
         player.addListener(object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                if (media !== player || checkedTracks || tracks.groups.isEmpty() || stream.route != TvStream.DIRECT) return
+                checkedTracks = true
+                if (!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
+                    recover("电视无法解码该视频")
+                } else if (result.rows("audio_tracks").isNotEmpty() && !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) {
+                    remuxAudio()
+                } else if (stream.nativeSubtitle >= 0 && !player.selectBitmap(tracks, stream.nativeSubtitle)) {
+                    activity.message("电视无法显示此图片字幕，可切换兼容模式")
+                }
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 if (state != Player.STATE_ENDED || ended || media !== player) return
                 val observed = offset + maxOf(player.currentPosition, player.duration.coerceAtLeast(0))
@@ -132,7 +158,13 @@ internal class TvPlayback(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                if (media === player) recover("播放器无法播放此视频")
+                if (media !== player) return
+                val format = (error as? ExoPlaybackException)?.rendererFormat
+                val audioError = format?.sampleMimeType?.startsWith("audio/") == true ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                if (stream.route == TvStream.DIRECT && audioError) remuxAudio()
+                else recover("播放器无法播放此视频")
             }
         })
         player.setAudioAttributes(AudioAttributes.DEFAULT, true)

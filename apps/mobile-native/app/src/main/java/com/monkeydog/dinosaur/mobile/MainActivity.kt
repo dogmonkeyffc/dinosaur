@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         }
         account = accounts.firstOrNull { it.key == vault.active } ?: accounts.firstOrNull()
         if (account == null) showAccounts() else catalog.show()
+        account?.let { com.monkeydog.dinosaur.android.Updates.check(this, it.api, true) }
         handleLink(intent.data)
     }
 

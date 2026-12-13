@@ -1,4 +1,7 @@
 export const errorMessages: Record<string, string> = {
+  invalid_apk: '安装包无效，请检查包名、版本和签名。',
+  old_apk: '请上传版本号更高的安装包。',
+  apk_too_big: '安装包不能超过 128 MiB。',
   invalid_work_season: '季号须为 1 至 999 的整数。',
   invalid_library_access: '请选择有效的账号。',
   invalid_work: '请填写作品名称并选择篇章。',

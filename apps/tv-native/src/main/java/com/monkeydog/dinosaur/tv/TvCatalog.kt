@@ -60,6 +60,7 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
         }
         nav.addControl(control("观看记录", history::show))
         nav.addView(column(), LinearLayout.LayoutParams(1, 0, 1f))
+        nav.addControl(control("检查更新") { com.monkeydog.dinosaur.android.Updates.check(activity, api) })
         nav.addControl(control("退出登录") { logout(page, account) })
         toolbar.addControl(search, horizontal = true)
         toolbar.addControl(control("媒体库") {

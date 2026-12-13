@@ -66,6 +66,7 @@ class TvActivity : Activity() {
             show(retry.first, reset = true)
         }) { account ->
             if (account == null) login.servers() else TvCatalog(this, account).home()
+            account?.let { com.monkeydog.dinosaur.android.Updates.check(this, it.api, true) }
         }
     }
 

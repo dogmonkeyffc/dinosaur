@@ -42,6 +42,9 @@ internal class Settings(private val activity: MainActivity) {
             addWithGap(phoneText(username, 25), ui(18), -2)
         })
         content.addWithGap(group().apply {
+            addView(settingRow(R.drawable.settings_manage, "检查更新") {
+                com.monkeydog.dinosaur.android.Updates.check(activity, current.api)
+            })
             addView(settingRow(R.drawable.settings_switch_account, "切换账号") { showAccounts(null) })
         }, ui(20))
         content.addWithGap(group().apply {

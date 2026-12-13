@@ -1,3 +1,4 @@
+import { ApkUpdates } from './ApkUpdates';
 import { Button, Card, LinearProgress } from '@mui/material';
 import { ErrorMessage, Heading, Loading } from '../components/common';
 import { bytes } from '../lib/format';
@@ -69,6 +70,7 @@ export function SystemPage() {
           })}
       </div>
       <DiskHealth />
+      <ApkUpdates />
     </section>
   );
 }

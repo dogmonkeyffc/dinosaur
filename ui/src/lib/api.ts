@@ -35,9 +35,10 @@ export async function api<T = Record<string, never>>(path: string, options: Opti
   const { method = 'GET', body, signal, keepalive = false } = options;
   const revision = epoch;
   const headers = { ...options.headers };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body instanceof Blob) headers['Content-Type'] = 'application/vnd.android.package-archive';
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (session && !['GET', 'HEAD'].includes(method)) headers['X-CSRF-Token'] = session.csrf_token;
-  const signals = [AbortSignal.timeout(16000), sessionAbort.signal];
+  const signals = [AbortSignal.timeout(body instanceof Blob ? 300000 : 16000), sessionAbort.signal];
   if (signal) signals.push(signal);
   const combined = AbortSignal.any(signals);
   try {
@@ -47,7 +48,7 @@ export async function api<T = Record<string, never>>(path: string, options: Opti
       credentials: 'same-origin',
       signal: combined,
       keepalive,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body instanceof Blob ? body : body === undefined ? undefined : JSON.stringify(body),
     });
     const data = response.status === 204 ? undefined : await response.json();
     if (!response.ok) {

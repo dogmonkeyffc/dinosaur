@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"dinosaur/internal/apk"
 	"dinosaur/internal/auth"
 	"dinosaur/internal/bangumi"
 	"dinosaur/internal/config"
@@ -35,6 +36,7 @@ type identity struct {
 	device bool
 }
 type Server struct {
+	apks              apk.Repository
 	config            config.Config
 	store             *store.Store
 	logger            *slog.Logger
@@ -125,6 +127,7 @@ func New(c config.Config, db *store.Store, logger *slog.Logger) (*Server, error)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "not_found", "route not found") })
 	timeoutBody := `{"error":{"code":"request_timeout","message":"request timed out"}}` + "\n"
 	routes := http.NewServeMux()
+	s.mountAPKs(routes)
 	routes.Handle("GET /api/playback/{id}/stream", s.require(false, http.HandlerFunc(s.servePlaybackStream)))
 	routes.Handle("/", http.TimeoutHandler(mux, c.RequestTimeout, timeoutBody))
 	s.handler = s.observe(s.checkOrigin(routes))

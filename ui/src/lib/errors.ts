@@ -1,4 +1,5 @@
 export const errorMessages: Record<string, string> = {
+  invalid_tv_subtitle_scale: '电视字幕大小应为 75% 至 250%。',
   switch_conflict: '终端状态已变化或目标账号不可用，请刷新后重试。',
   invalid_apk: '安装包无效，请检查包名、版本和签名。',
   old_apk: '请上传版本号更高的安装包。',

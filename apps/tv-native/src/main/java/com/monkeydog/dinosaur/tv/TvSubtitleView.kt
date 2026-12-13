@@ -1,0 +1,32 @@
+package com.monkeydog.dinosaur.tv
+
+import android.content.Context
+import android.graphics.Color
+import android.os.Build
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.TextView
+
+internal class TvSubtitleView(context: Context) : TextView(context) {
+    private var scale = 0
+
+    init {
+        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        setTextColor(Color.WHITE)
+        setShadowLayer(context.dp(3).toFloat(), 1f, 2f, Color.BLACK)
+        setScalePercent(200)
+    }
+
+    fun setScalePercent(percent: Int) {
+        if (percent !in 75..250 || percent == scale) return
+        scale = percent
+        val size = 23f * percent / 100
+        if (Build.VERSION.SDK_INT >= 26) {
+            // Keep unusually long multiline cues inside the space above the controls.
+            val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics).toInt().coerceAtLeast(3)
+            setAutoSizeTextTypeUniformWithConfiguration(maxPx / 3, maxPx, 1, TypedValue.COMPLEX_UNIT_PX)
+        } else {
+            textSize = size
+        }
+    }
+}

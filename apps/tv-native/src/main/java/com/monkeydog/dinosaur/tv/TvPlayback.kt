@@ -22,7 +22,7 @@ internal class TvPlayback(
 ) {
     private val controls = TvTransport(activity)
     private val page = TvPage(controls.root)
-    private val captions = TvCaptions(activity, api, page)
+    private val captions = TvCaptions(activity, api, page, controls.subtitle::setScalePercent)
     private var media: ExoPlayer? = null
     private var id = 0L
     private var next = 0L

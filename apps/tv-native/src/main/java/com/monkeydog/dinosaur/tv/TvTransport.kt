@@ -24,10 +24,7 @@ internal class TvTransport(private val activity: TvActivity) {
         isSingleLine = true
         ellipsize = TextUtils.TruncateAt.END
     }
-    private val subtitle = activity.label("", 23f).apply {
-        gravity = Gravity.CENTER
-        setShadowLayer(4f, 1f, 2f, Color.BLACK)
-    }
+    val subtitle = TvSubtitleView(activity)
     private val timeline = TvTimeline(activity, ::postpone)
     private val actions = activity.row()
     private val status = activity.label("", 15f, accent)
@@ -55,7 +52,7 @@ internal class TvTransport(private val activity: TvActivity) {
     val root = FrameLayout(activity).apply {
         setBackgroundColor(Color.BLACK)
         addView(view, FrameLayout.LayoutParams(-1, -1))
-        addView(subtitle, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+        addView(subtitle, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM).apply {
             leftMargin = activity.dp(36)
             rightMargin = activity.dp(36)
         })

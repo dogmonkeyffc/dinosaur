@@ -10,6 +10,8 @@ import (
 )
 
 func (s *Server) mountSystem(mux *http.ServeMux) {
+	mux.Handle("GET /api/playback/tv-subtitles", s.require(false, http.HandlerFunc(s.tvSubtitles)))
+	mux.Handle("PUT /api/admin/system/tv-subtitles", s.require(true, http.HandlerFunc(s.setTVSubtitles)))
 	mux.Handle("GET /api/admin/system/disks", s.require(true, http.HandlerFunc(s.diskUsage)))
 	mux.Handle("GET /api/admin/system/disk-health", s.require(true, http.HandlerFunc(s.diskHealth)))
 }

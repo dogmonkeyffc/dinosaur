@@ -1,3 +1,4 @@
+import { TVSubtitles } from './TVSubtitles';
 import { ApkUpdates } from './ApkUpdates';
 import { Button, Card, LinearProgress } from '@mui/material';
 import { ErrorMessage, Heading, Loading } from '../components/common';
@@ -70,6 +71,7 @@ export function SystemPage() {
           })}
       </div>
       <DiskHealth />
+      <TVSubtitles />
       <ApkUpdates />
     </section>
   );

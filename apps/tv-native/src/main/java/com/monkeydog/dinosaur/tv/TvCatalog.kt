@@ -4,6 +4,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import com.monkeydog.dinosaur.android.Account
 import com.monkeydog.dinosaur.android.Api
+import com.monkeydog.dinosaur.android.videoFolder
 import com.monkeydog.dinosaur.android.continueWatching
 import com.monkeydog.dinosaur.android.rows
 import java.net.URLEncoder
@@ -19,66 +20,86 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
     private var library = 0L
     private var pageNumber = 1
     private var revision = 0
-    private var libraries = emptyList<JSONObject>()
-    private val kinds = linkedMapOf("movie" to "电影", "tv" to "电视剧", "video" to "普通视频")
+    private var selected = JSONObject()
 
     fun home() = with(activity) {
+        val links = column()
+        val body = column().apply { setPadding(dp(24), dp(20), dp(24), dp(20)) }
+        val scroller = scroll(body)
         val nav = column().apply {
             setBackgroundColor(0xff172024.toInt())
-            setPadding(dp(20), dp(24), dp(14), dp(24))
-            addView(label("Dinosaur TV", 22f, accent, bold = true).apply { setPadding(0, 0, 0, dp(21)) })
+            setPadding(dp(14), dp(18), dp(10), dp(14))
+            addView(label("媒体库", 21f, accent, bold = true))
+            addView(scroll(links), LinearLayout.LayoutParams(-1, 0, 1f))
         }
-        val body = column().apply { setPadding(dp(24), dp(24), dp(32), dp(22)) }
-        val scroller = scroll(body)
-        val container = row().apply {
+        val page = TvPage(row().apply {
             addView(nav, LinearLayout.LayoutParams(dp(180), -1))
             addView(scroller, LinearLayout.LayoutParams(0, -1, 1f))
-        }
-        val page = TvPage(container)
-        val buttons = linkedMapOf<String, Button>()
-        val toolbar = row()
+        })
         val listings = column()
-        val search = control("搜索") {
-            input("搜索片名", query) {
-                query = it
-                pageNumber = 1
-                refresh(page, listings)
+        val buttons = linkedMapOf<Long, Button>()
+        val title = label("", 23f, bold = true).apply {
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        fun choose(item: JSONObject) {
+            selected = item
+            kind = item.getString("type")
+            library = item.getLong("id")
+            title.text = item.getString("name")
+            pageNumber = 1
+            query = ""
+            buttons.forEach { (id, button) -> button.isSelected = id == library }
+            scroller.scrollTo(0, 0)
+            refresh(page, listings)
+        }
+        fun load() {
+            val request = ++revision
+            task(page, { api.request("/api/libraries").rows("libraries") }, {
+                if (request == revision) message(it.message ?: "无法加载媒体库")
+            }) { items ->
+                if (request != revision) return@task
+                links.removeAllViews()
+                buttons.clear()
+                items.forEach { item ->
+                    val id = item.getLong("id")
+                    val button = control(item.getString("name")) { choose(item) }.apply {
+                        isSingleLine = true
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    buttons[id] = button
+                    links.addControl(button)
+                }
+                val item = items.find { it.getLong("id") == library } ?: items.firstOrNull()
+                if (item == null) {
+                    library = 0
+                    listings.removeAllViews()
+                    title.text = "暂无可访问的媒体库"
+                    page.resume = {}
+                } else {
+                    choose(item)
+                    page.focus = buttons[library]
+                    page.focus?.requestFocus()
+                }
             }
         }
-        kinds.forEach { (value, title) ->
-            val destination = control(title) {
-                kind = value
-                library = 0
-                pageNumber = 1
-                buttons.forEach { (id, button) -> button.isSelected = id == value }
-                scroller.scrollTo(0, 0)
-                refresh(page, listings)
-            }
-            destination.isSelected = value == kind
-            buttons[value] = destination
-            nav.addControl(destination)
-        }
-        nav.addControl(control("观看记录", history::show))
-        nav.addView(column(), LinearLayout.LayoutParams(1, 0, 1f))
-        nav.addControl(control("检查更新") { com.monkeydog.dinosaur.android.Updates.check(activity, api) })
-        nav.addControl(control("退出登录") { logout(page, account) })
-        toolbar.addControl(search, horizontal = true)
-        toolbar.addControl(control("媒体库") {
-            val choices = libraries.filter { it.optString("type") == kind }
-            val names = arrayOf("全部媒体库", *choices.map { it.getString("name") }.toTypedArray())
-            android.app.AlertDialog.Builder(this).setTitle("媒体库").setItems(names) { _, selected ->
-                library = choices.getOrNull(selected - 1)?.getLong("id") ?: 0
-                pageNumber = 1
-                refresh(page, listings)
-            }.show()
-        }, horizontal = true)
-        toolbar.addControl(control("刷新") { refresh(page, listings) }, horizontal = true)
-        body.addView(toolbar)
+        body.addView(row().apply {
+            addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+            addControl(control("搜索") {
+                if (library > 0) input("在当前媒体库中搜索", query) {
+                    query = it.trim()
+                    pageNumber = 1
+                    refresh(page, listings)
+                }
+            }, true)
+            addControl(control("刷新", ::load), true)
+        })
         body.addView(listings)
-        page.focus = buttons.getValue(kind)
+        nav.addControl(control("观看记录", history::show))
+        nav.addControl(control("检查更新") { com.monkeydog.dinosaur.android.Updates.check(activity, api) })
+        nav.addControl(control("退出 " + account.user.getString("username")) { logout(page, account) })
         show(page, reset = true)
-        task(page, { api.request("/api/libraries").rows("libraries") }, {}) { libraries = it }
-        refresh(page, listings)
+        load()
     }
 
     private fun refresh(page: TvPage, listing: LinearLayout): Unit = with(activity) {
@@ -88,15 +109,21 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
         val folders = type == "video" && query.isBlank()
         val path = if (type == "tv") "series" else "media"
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val filter = if (library > 0) "&library_id=$library" else ""
+        val filter = "&library_id=$library"
         val recent = query.isBlank() && number == 1
         page.resume = {}
         listing.removeAllViews()
         val status = label("正在加载", color = muted)
         listing.addView(status)
+        if (folders) {
+            val item = selected
+            task(page, { api.videoFolder(item.getLong("id")) }, {
+                if (request == revision) status.text = it.message ?: "无法加载目录"
+            }) { if (request == revision) videos.render(item, listing, it, 1) }
+            return@with
+        }
         task(page, {
-            val catalog = if (folders) api.request("/api/libraries")
-            else api.request("/api/$path?type=$type&page=$number&page_size=24&q=$encoded$filter")
+            val catalog = api.request("/api/$path?type=$type&page=$number&page_size=24&q=$encoded$filter")
             val resume = if (recent) runCatching { recent(type) }.getOrDefault(emptyList()) else emptyList()
             catalog to resume
         }, {
@@ -107,10 +134,11 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
                 val recentPane = column()
                 listing.addView(recentPane)
                 renderRecent(page, recentPane, resume, type)
-                val first = if (folders) renderVideoLibraries(listing, catalog) else render(page, listing, catalog, type) {
+                val first = render(page, listing, catalog, type) {
                     pageNumber = it
                     refresh(page, listing)
                 }
+                if (number > 1) first?.requestFocus()
                 page.resume = {
                     if (recent && request == revision) task(page, { recent(type) }, {}) { updates ->
                         val focus = page.view.findFocus()?.tag as? RecentFocus
@@ -138,17 +166,6 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
             .also { views -> views.forEach { (id, view) -> view.tag = RecentFocus(id) } }
     }
 
-    private fun renderVideoLibraries(listing: LinearLayout, catalog: JSONObject) = with(activity) {
-        listing.addView(label("普通视频", 25f, bold = true).apply { setPadding(0, dp(14), 0, dp(10)) })
-        val items = catalog.rows("libraries").filter {
-            it.optString("type") == "video" && (library == 0L || library == it.optLong("id"))
-        }
-        if (items.isEmpty()) listing.addView(label("暂无媒体库", color = muted))
-        items.map { item ->
-            control(item.getString("name")) { videos.library(item) }.also { listing.addControl(it) }
-        }.firstOrNull()
-    }
-
     private fun render(
         page: TvPage,
         listing: LinearLayout,
@@ -157,7 +174,7 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
         go: (Int) -> Unit,
     ) = with(activity) {
         val items = catalog.rows("items")
-        val title = if (query.isBlank()) kinds.getValue(type) else "搜索：$query"
+        val title = if (query.isBlank()) "全部 · ${catalog.optInt("total")}" else "搜索：$query"
         listing.addView(label(title, 25f, bold = true).apply { setPadding(0, dp(14), 0, dp(10)) })
         if (items.isEmpty()) listing.addView(label("暂无媒体", color = muted))
         val views = tvGrid(listing, items, api) { item ->

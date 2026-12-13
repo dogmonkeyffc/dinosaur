@@ -32,6 +32,8 @@ class TvActivity : Activity() {
     private val login by lazy { TvLogin(this) }
     internal val artwork by lazy { TvArtwork(this) }
     internal var player: TvPlayback? = null
+    private var signedIn: Account? = null
+    private val switches = com.monkeydog.dinosaur.android.TerminalSwitch(this, worker, { signedIn }, { vault })
     internal var started = false
         private set
     internal val current get() = stack.lastOrNull()
@@ -65,6 +67,7 @@ class TvActivity : Activity() {
             retry.second.addControl(control("选择服务器") { login.servers() })
             show(retry.first, reset = true)
         }) { account ->
+            signedIn = account
             if (account == null) login.servers() else TvCatalog(this, account).home()
             account?.let { com.monkeydog.dinosaur.android.Updates.check(this, it.api, true) }
         }
@@ -78,13 +81,17 @@ class TvActivity : Activity() {
             previous.filter { it.token != account.token }.forEach {
                 runCatching { it.api.request("/api/auth/logout", "POST") }
             }
-        }) { TvCatalog(this, account).home() }
+        }) {
+            signedIn = account
+            TvCatalog(this, account).home()
+        }
     }
 
     internal fun logout(page: TvPage, account: Account) {
         AlertDialog.Builder(this).setTitle("退出登录？").setNegativeButton("取消", null)
             .setPositiveButton("退出") { _, _ ->
                 task(page, { vault.save(emptyList()) }) {
+                    signedIn = null
                     login.servers()
                     worker.execute { runCatching { account.api.request("/api/auth/logout", "POST") } }
                 }
@@ -165,13 +172,33 @@ class TvActivity : Activity() {
         if (hasFocus) immersive()
     }
 
+    internal fun canFloat() = Build.VERSION.SDK_INT >= 26 &&
+        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    internal fun floatPlayer() {
+        if (Build.VERSION.SDK_INT >= 26 && canFloat()) {
+            val params = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9)).build()
+            if (!runCatching { enterPictureInPictureMode(params) }.getOrDefault(false)) {
+                message("系统未允许画中画")
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(active: Boolean, config: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(active, config)
+        player?.floating(active)
+    }
+
     override fun onStart() {
         super.onStart()
         started = true
+        switches.start()
     }
 
     override fun onStop() {
         started = false
+        switches.stop()
         player?.pause()
         super.onStop()
     }

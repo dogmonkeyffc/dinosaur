@@ -33,20 +33,20 @@ internal class TvPlayback(
     private var sourceDuration = 0.0
     private var direct = false
     private var ended = false
-    private var compatible = false
-    private var quality = "auto"
-    private var audio: Int? = null
-    private var subtitle: Int? = null
-    private var autoSubtitle = true
-    private var speed = 1f
+    private val options = TvOptions(activity, controls, { open(id, position()) }, {
+        captions.reset()
+        controls.caption("")
+    }, { media?.setPlaybackSpeed(it) })
     private var info = JSONObject()
     private var lastSave = 0L
     private val tick = object : Runnable {
         override fun run() {
             val player = media ?: return
             val time = position()
-            controls.update(time, duration)
-            controls.caption(captions.at(id, subtitle, info, time))
+            if (duration <= 0 && player.duration > 0) duration = offset + player.duration
+            controls.update(time, duration, offset + player.bufferedPosition, player.videoSize.height,
+                player.playbackState == Player.STATE_BUFFERING)
+            controls.caption(captions.at(id, options.subtitle, info, time))
             if (player.isPlaying && System.currentTimeMillis() - lastSave >= 10000) save()
             activity.main.postDelayed(this, 500)
         }
@@ -74,20 +74,8 @@ internal class TvPlayback(
         next = 0
         previous = 0
         ended = false
-        if (advance) {
-            audio = null
-            subtitle = null
-            autoSubtitle = true
-        }
-        val query = buildString {
-            val mode = if (compatible) "compatible" else "original"
-            append("mode=$mode&quality=$quality&start=${(start ?: 0L) / 1000.0}")
-            audio?.let { append("&audio=$it") }
-            if (autoSubtitle) append("&subtitle=auto")
-            else if (info.rows("subtitles").any { it.optInt("id") == subtitle && it.optString("delivery") == "burn" }) {
-                append("&subtitle=$subtitle")
-            }
-        }
+        if (advance) options.resetTracks()
+        val query = options.query(start)
         controls.loading()
         activity.task(page, { api.playback(mediaId, query) }, {
             if (request == revision) controls.failure(it.message ?: "无法播放") { open(id, start, autoplay = autoplay) }
@@ -115,19 +103,16 @@ internal class TvPlayback(
         } else {
             next = result.optJSONObject("next_episode")?.optLong("id") ?: 0L
         }
-        if (autoSubtitle) {
-            subtitle = if (result.isNull("selected_subtitle")) null else result.getInt("selected_subtitle")
-            autoSubtitle = false
-        }
+        options.loaded(result)
         val source = MediaItem.fromUri(api.stream(result.getString("stream_url"), offset))
         val http = OkHttpDataSource.Factory(Api.http).setDefaultRequestProperties(api.headers)
         val player = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build()
         media = player
         controls.view.player = player
         controls.ready(
-            item.getString("title"), if (videos.isEmpty()) "下一集" else "下一个",
+            info, if (videos.isEmpty()) "下一集" else "下一个",
             if (next > 0) ::next else null, if (previous > 0) ::previous else null,
-            ::toggle, ::seek, ::audioMenu, ::subtitleMenu, ::options,
+            ::toggle, ::seek, ::seekTo, options,
         )
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -139,7 +124,7 @@ internal class TvPlayback(
                 }
                 ended = true
                 save(true)
-                if (next > 0) next() else controls.reveal()
+                if (next > 0) next() else controls.playing(false, true)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -153,7 +138,7 @@ internal class TvPlayback(
         player.setAudioAttributes(AudioAttributes.DEFAULT, true)
         player.setHandleAudioBecomingNoisy(true)
         player.setMediaItem(source, if (direct) start else 0)
-        player.setPlaybackSpeed(speed)
+        player.setPlaybackSpeed(options.speed)
         player.prepare()
         if (autoplay && activity.started) player.play()
         activity.main.post(tick)
@@ -161,8 +146,7 @@ internal class TvPlayback(
 
     private fun recover(message: String) {
         val resume = position()
-        if (!compatible) {
-            compatible = true
+        if (options.fallback()) {
             open(id, resume)
         } else {
             detach()
@@ -181,10 +165,12 @@ internal class TvPlayback(
         activity.worker.execute { runCatching { api.savePlaybackProgress(mediaId, seconds, completed) } }
     }
 
-    private fun seek(delta: Long) {
+    private fun seek(delta: Long) = seekTo(position() + delta)
+
+    private fun seekTo(value: Long) {
         val player = media ?: return
         val upper = if (duration > 0) (duration - 1000).coerceAtLeast(0) else Long.MAX_VALUE
-        val target = (position() + delta).coerceIn(0, upper)
+        val target = value.coerceIn(0, upper)
         ended = false
         if (direct) player.seekTo(target) else open(id, target)
     }
@@ -204,32 +190,7 @@ internal class TvPlayback(
         else if (player.playWhenReady) pause() else player.play()
     }
 
-    private fun audioMenu() = controls.audio(info.rows("audio_tracks")) {
-        audio = it
-        compatible = true
-        open(id, position())
-    }
-
-    private fun subtitleMenu() = controls.subtitles(info.rows("subtitles")) {
-        autoSubtitle = false
-        subtitle = it
-        open(id, position())
-    }
-
-    private fun options() = controls.settings(
-        mode = {
-            compatible = it
-            open(id, position())
-        },
-        quality = {
-            quality = it
-            open(id, position())
-        },
-        speed = {
-            speed = it
-            media?.setPlaybackSpeed(speed)
-        },
-    )
+    fun floating(active: Boolean) = controls.floating(active)
 
     fun key(event: KeyEvent) = controls.key(event, ::toggle, ::seek, ::next, ::previous)
 

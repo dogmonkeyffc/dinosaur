@@ -10,6 +10,9 @@ import (
 )
 
 func (s *Server) mountDevices(mux *http.ServeMux) {
+	mux.Handle("GET /api/admin/terminals", s.require(true, browserOnly(s.terminals)))
+	mux.Handle("POST /api/admin/terminals/{id}/switch", s.require(true, browserOnly(s.switchAccount)))
+	mux.Handle("POST /api/devices/switch", s.require(false, http.HandlerFunc(s.pollSwitch)))
 	mux.Handle("POST /api/devices/admin-web", s.require(true, http.HandlerFunc(s.createMobileAdminGrant)))
 	mux.Handle("POST /api/devices/admin-web/close", s.require(true, http.HandlerFunc(s.closeMobileAdminSessions)))
 	mux.HandleFunc("POST /api/devices/admin-web/exchange", s.exchangeMobileAdminGrant)

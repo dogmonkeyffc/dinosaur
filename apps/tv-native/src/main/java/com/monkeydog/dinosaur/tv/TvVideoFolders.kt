@@ -42,33 +42,29 @@ internal class TvVideoFolders(private val activity: TvActivity, private val api:
         load()
     }
 
-    private fun render(library: JSONObject, listing: LinearLayout, folder: VideoFolder, page: Int): Unit = with(activity) {
+    fun render(library: JSONObject, listing: LinearLayout, folder: VideoFolder, page: Int): Unit = with(activity) {
         listing.removeAllViews()
         if (folder.total == 0) listing.addView(label("此目录为空", color = muted))
         val first = (page - 1) * 24
-        for (index in first until minOf(first + 24, folder.total)) {
+        val items = (first until minOf(first + 24, folder.total)).map { index ->
             if (index < folder.folders.size) {
-                val name = folder.folders[index]
-                val path = if (folder.path.isEmpty()) name else "${folder.path}/$name"
-                listing.addControl(control(name) { show(library, path) }.apply {
-                    contentDescription = "打开文件夹 $name"
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_tv_folder, 0, 0, 0)
-                    compoundDrawablePadding = dp(12)
-                })
+                JSONObject().put("title", folder.folders[index]).put("folder", true)
             } else {
                 val video = folder.videos[index - folder.folders.size]
-                listing.addControl(control(video.name) { play(folder, video.id) }.apply {
-                    contentDescription = "播放 ${video.name}"
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_media_play, 0, 0, 0)
-                    compoundDrawablePadding = dp(12)
-                })
+                JSONObject().put("title", video.name).put("id", video.id).put("poster_url", video.preview)
             }
+        }
+        tvGrid(listing, items, api) { item ->
+            if (item.optBoolean("folder")) {
+                val name = item.getString("title")
+                show(library, if (folder.path.isEmpty()) name else "${folder.path}/$name")
+            } else play(folder, item.getLong("id"))
         }
         val pages = (folder.total + 23) / 24
         if (pages > 1) listing.addView(row().apply {
             fun go(number: Int) {
                 render(library, listing, folder, number)
-                listing.getChildAt(0)?.requestFocus()
+                listing.getChildAt(0)?.focusSearch(android.view.View.FOCUS_FORWARD)?.requestFocus()
             }
             addControl(control("上一页") { go(page - 1) }.apply { isEnabled = page > 1 }, horizontal = true)
             addControl(control("下一页") { go(page + 1) }.apply { isEnabled = page < pages }, horizontal = true)

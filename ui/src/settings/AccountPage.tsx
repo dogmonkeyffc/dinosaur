@@ -1,3 +1,4 @@
+import { TerminalAccounts } from '../devices/TerminalAccounts';
 import { FormInput } from '../components/FormInput';
 import { Button, Card } from '@mui/material';
 import type { FormEvent } from 'react';
@@ -37,6 +38,7 @@ export function AccountPage() {
       <MobileLogin />
       <TVLogin />
       <Devices />
+      {auth.user?.role === 'admin' && <TerminalAccounts />}
       {auth.user?.role === 'admin' && <AgentKeys />}
       <Card className="account-card">
         <h2>修改密码</h2>

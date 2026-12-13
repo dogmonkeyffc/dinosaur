@@ -156,7 +156,7 @@ form fieldset:not(.MuiOutlinedInput-notchedOutline) {
   border-bottom: 1px solid var(--mui-palette-divider);
 }
 
-.device-list li div {
+.device-list li > div:not(.MuiFormControl-root) {
   display: grid;
   min-width: 0;
 }

@@ -17,6 +17,7 @@ class MainActivity : Activity() {
     internal lateinit var vault: Accounts
     internal var accounts = emptyList<Account>()
     internal var account: Account? = null
+    private val switches = com.monkeydog.dinosaur.android.TerminalSwitch(this, worker, { account }, { vault })
     internal val api get() = requireNotNull(account).api
     internal lateinit var content: LinearLayout
     internal var back: (() -> Unit)? = null
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
         account = accounts.firstOrNull { it.key == vault.active } ?: accounts.firstOrNull()
         if (account == null) showAccounts() else catalog.show()
         account?.let { com.monkeydog.dinosaur.android.Updates.check(this, it.api, true) }
-        handleLink(intent.data)
+        if (state == null) handleLink(intent.data)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -183,6 +184,15 @@ class MainActivity : Activity() {
 
     @Deprecated("Android back navigation")
     override fun onBackPressed() { back?.invoke() ?: finish() }
-    override fun onStop() { playback?.pause(); super.onStop() }
+    override fun onStart() {
+        super.onStart()
+        switches.start()
+    }
+
+    override fun onStop() {
+        switches.stop()
+        playback?.pause()
+        super.onStop()
+    }
     override fun onDestroy() { playback?.release(); catalog.dispose(); worker.shutdown(); super.onDestroy() }
 }

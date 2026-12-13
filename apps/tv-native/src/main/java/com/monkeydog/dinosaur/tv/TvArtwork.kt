@@ -18,7 +18,8 @@ internal class TvArtwork(private val activity: TvActivity) {
     }
 
     fun tile(item: JSONObject, api: Api, activate: () -> Unit): LinearLayout = with(activity) {
-        val title = item.optString("title").ifBlank { item.optString("name") }
+        val name = item.optString("title").ifBlank { item.optString("name") }
+        val title = if (item.optLong("series_id") > 0) "${item.optString("series_title")} · $name" else name
         val image = poster(item, api)
         column().apply {
             background = focusSurface()
@@ -26,7 +27,8 @@ internal class TvArtwork(private val activity: TvActivity) {
             isFocusableInTouchMode = true
             contentDescription = title
             setPadding(dp(4), dp(4), dp(4), dp(8))
-            addView(image, LinearLayout.LayoutParams(-1, dp(156)))
+            val height = if (item.has("folder") || item.optString("type") == "video" || !item.has("duration") && !item.has("episode_count")) 86 else 156
+            addView(cardPoster(item, image), LinearLayout.LayoutParams(-1, dp(height)))
             addView(label(title, 15f, bold = true).apply {
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 setPadding(dp(4), dp(7), dp(4), 0)
@@ -34,6 +36,7 @@ internal class TvArtwork(private val activity: TvActivity) {
                 ellipsize = TextUtils.TruncateAt.END
                 minHeight = dp(44)
             })
+            cardDetails(item)
             setOnClickListener { activate() }
         }
     }

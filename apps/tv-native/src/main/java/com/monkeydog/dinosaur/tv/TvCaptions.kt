@@ -26,7 +26,9 @@ internal class TvCaptions(private val activity: TvActivity, private val api: Api
             segment = index
             val load = ++request
             val path = "/api/playback/$mediaId/subtitles/${track.getInt("id")}?start=${index * 60}"
-            activity.task(page, { vttCues(api.text(path)) }, {}) { if (load == request) cues = it }
+            activity.task(page, { vttCues(api.text(path)) }, {
+                if (load == request) activity.message("字幕加载失败，请切换字幕或重试")
+            }) { if (load == request) cues = it }
         }
         return cues.asSequence().filter { milliseconds >= it.start && milliseconds < it.end }.joinToString("\n") { it.text }
     }

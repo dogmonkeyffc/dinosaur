@@ -8,7 +8,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.monkeydog.dinosaur.android.Api
@@ -35,7 +34,11 @@ internal class TvPlayback(
     private var sourceDuration = 0.0
     private var direct = false
     private var ended = false
-    private val options = TvOptions(activity, controls, { open(id, position()) }, {
+    private val recovery = TvRecovery()
+    private val options = TvOptions(activity, controls, {
+        recovery.reset()
+        open(id, position())
+    }, {
         captions.reset()
         controls.caption("")
     }, { media?.setPlaybackSpeed(it) })
@@ -76,7 +79,10 @@ internal class TvPlayback(
         next = 0
         previous = 0
         ended = false
-        if (advance) options.resetTracks()
+        if (advance) {
+            recovery.reset()
+            options.resetTracks()
+        }
         val policy = options.policy()
         controls.loading()
         activity.task(page, { api.tvStream(mediaId, start, policy) }, {
@@ -122,10 +128,23 @@ internal class TvPlayback(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
             .build()
         var checkedTracks = false
-        fun remuxAudio() {
-            if (media !== player) return
-            options.retryAudio()
+        fun recover(failure: TvFailure, message: String) {
             val resume = position().takeIf { it > 0 } ?: start
+            val action = recovery.decide(failure, resume, stream.route, options.policy().mode)
+            android.util.Log.w("TvPlayback", "$id $resume $failure $message $action")
+            when (action) {
+                TvAction.RETRY -> activity.message("$message，正在重试")
+                TvAction.REMUX -> options.retryAudio()
+                TvAction.COMPATIBLE -> options.fallback(message)
+                TvAction.STOP -> {
+                    detach()
+                    controls.failure(message) {
+                        recovery.reset()
+                        open(id, resume)
+                    }
+                    return
+                }
+            }
             open(id, resume)
         }
         player.addListener(object : Player.Listener {
@@ -133,9 +152,9 @@ internal class TvPlayback(
                 if (media !== player || checkedTracks || tracks.groups.isEmpty() || stream.route != TvStream.DIRECT) return
                 checkedTracks = true
                 if (!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
-                    recover("电视无法解码该视频")
+                    recover(TvFailure.VIDEO, "电视无法解码该视频")
                 } else if (result.rows("audio_tracks").isNotEmpty() && !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) {
-                    remuxAudio()
+                    recover(TvFailure.AUDIO, "音轨不支持")
                 } else if (stream.nativeSubtitle >= 0 && !player.selectBitmap(tracks, stream.nativeSubtitle)) {
                     activity.message("电视无法显示此图片字幕，可切换兼容模式")
                 }
@@ -145,7 +164,7 @@ internal class TvPlayback(
                 if (state != Player.STATE_ENDED || ended || media !== player) return
                 val observed = offset + maxOf(player.currentPosition, player.duration.coerceAtLeast(0))
                 if (duration > 0 && observed < duration - maxOf(5000L, duration / 100)) {
-                    recover("播放提前中断")
+                    recover(TvFailure.READ, "播放提前中断")
                     return
                 }
                 ended = true
@@ -159,12 +178,7 @@ internal class TvPlayback(
 
             override fun onPlayerError(error: PlaybackException) {
                 if (media !== player) return
-                val format = (error as? ExoPlaybackException)?.rendererFormat
-                val audioError = format?.sampleMimeType?.startsWith("audio/") == true ||
-                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
-                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
-                if (stream.route == TvStream.DIRECT && audioError) remuxAudio()
-                else recover("播放器无法播放此视频")
+                recover(error.failureType(), "播放错误 ${error.errorCode}")
             }
         })
         player.setAudioAttributes(AudioAttributes.DEFAULT, true)
@@ -174,16 +188,6 @@ internal class TvPlayback(
         player.prepare()
         if (autoplay && activity.started) player.play()
         activity.main.post(tick)
-    }
-
-    private fun recover(message: String) {
-        val resume = position()
-        if (options.fallback()) {
-            open(id, resume)
-        } else {
-            detach()
-            controls.failure(message) { open(id, resume) }
-        }
     }
 
     private fun position() = offset + (media?.currentPosition ?: 0)

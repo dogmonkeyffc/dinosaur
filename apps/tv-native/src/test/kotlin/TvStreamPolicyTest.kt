@@ -26,5 +26,29 @@ fun main() {
     }
     check(auto.copy(mode = "compatible").route() == TvStream.SERVER)
     check(auto.copy(mode = "original").route() == TvStream.SERVER)
+    checkRecovery()
     println("TV stream policy checks passed")
+}
+
+private fun checkRecovery() {
+    val recovery = TvRecovery()
+    fun attempt(error: TvFailure, position: Long = 40208, route: TvStream = TvStream.DIRECT,
+                mode: String = "auto") = recovery.decide(error, position, route, mode)
+
+    check(attempt(TvFailure.READ) == TvAction.RETRY)
+    check(attempt(TvFailure.READ) == TvAction.STOP)
+    check(attempt(TvFailure.READ, 100208) == TvAction.RETRY)
+    recovery.reset()
+    check(attempt(TvFailure.AUDIO) == TvAction.REMUX)
+    check(attempt(TvFailure.AUDIO, route = TvStream.REMUX) == TvAction.STOP)
+    check(attempt(TvFailure.CONTAINER) == TvAction.REMUX)
+    check(attempt(TvFailure.CONTAINER, mode = "original") == TvAction.STOP)
+    check(attempt(TvFailure.UNKNOWN) == TvAction.RETRY)
+    check(attempt(TvFailure.UNKNOWN) == TvAction.REMUX)
+    check(attempt(TvFailure.UNKNOWN, route = TvStream.REMUX) == TvAction.STOP)
+    recovery.reset()
+    check(attempt(TvFailure.VIDEO) == TvAction.RETRY)
+    check(attempt(TvFailure.VIDEO) == TvAction.COMPATIBLE)
+    check(attempt(TvFailure.VIDEO, mode = "original") == TvAction.STOP)
+    check(attempt(TvFailure.VIDEO, mode = "compatible") == TvAction.STOP)
 }

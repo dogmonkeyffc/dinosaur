@@ -57,15 +57,13 @@ internal class TvOptions(
     fun retryAudio() {
         remux = true
         if (burn && !explicitSubtitle) automatic = true
-        activity.message("正在转换音频，保留原画")
+        activity.message("正在重新封装原画")
     }
 
-    fun fallback(): Boolean {
-        if (mode == "compatible") return false
+    fun fallback(message: String) {
         recovered = true
         mode = "compatible"
-        activity.message("正在切换到兼容模式")
-        return true
+        activity.message("$message，正在切换到兼容模式")
     }
 
     fun loaded(result: JSONObject) {

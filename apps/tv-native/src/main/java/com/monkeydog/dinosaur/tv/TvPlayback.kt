@@ -1,5 +1,7 @@
 package com.monkeydog.dinosaur.tv
 
+import com.monkeydog.dinosaur.android.*
+
 import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -10,9 +12,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.monkeydog.dinosaur.android.Api
-import com.monkeydog.dinosaur.android.savePlaybackProgress
-import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 
 @androidx.media3.common.util.UnstableApi
@@ -34,7 +33,7 @@ internal class TvPlayback(
     private var sourceDuration = 0.0
     private var direct = false
     private var ended = false
-    private val recovery = TvRecovery()
+    private val recovery = StreamRecovery()
     private val options = TvOptions(activity, controls, {
         recovery.reset()
         open(id, position())
@@ -85,7 +84,7 @@ internal class TvPlayback(
         }
         val policy = options.policy()
         controls.loading()
-        activity.task(page, { api.tvStream(mediaId, start, policy) }, {
+        activity.task(page, { api.nativeStream(mediaId, start, policy) }, {
             if (request == revision) controls.failure(it.message ?: "无法播放") { open(id, start, autoplay = autoplay) }
         }) { result ->
             if (request == revision) {
@@ -96,7 +95,7 @@ internal class TvPlayback(
         }
     }
 
-    private fun prepare(stream: TvNativeStream, requested: Long?, autoplay: Boolean) {
+    private fun prepare(stream: NativeStream, requested: Long?, autoplay: Boolean) {
         val result = stream.info
         if (stream.skippedBitmap) activity.message("当前音轨需转换，已关闭图片字幕，可在字幕菜单重新开启")
         info = result
@@ -128,15 +127,15 @@ internal class TvPlayback(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
             .build()
         var checkedTracks = false
-        fun recover(failure: TvFailure, message: String) {
+        fun recover(failure: StreamFailure, message: String) {
             val resume = position().takeIf { it > 0 } ?: start
             val action = recovery.decide(failure, resume, stream.route, options.policy().mode)
             android.util.Log.w("TvPlayback", "$id $resume $failure $message $action")
             when (action) {
-                TvAction.RETRY -> activity.message("$message，正在重试")
-                TvAction.REMUX -> options.retryAudio()
-                TvAction.COMPATIBLE -> options.fallback(message)
-                TvAction.STOP -> {
+                RecoveryAction.RETRY -> activity.message("$message，正在重试")
+                RecoveryAction.REMUX -> options.retryAudio()
+                RecoveryAction.COMPATIBLE -> options.fallback(message)
+                RecoveryAction.STOP -> {
                     detach()
                     controls.failure(message) {
                         recovery.reset()
@@ -149,12 +148,12 @@ internal class TvPlayback(
         }
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                if (media !== player || checkedTracks || tracks.groups.isEmpty() || stream.route != TvStream.DIRECT) return
+                if (media !== player || checkedTracks || tracks.groups.isEmpty() || stream.route != StreamRoute.DIRECT) return
                 checkedTracks = true
                 if (!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
-                    recover(TvFailure.VIDEO, "电视无法解码该视频")
+                    recover(StreamFailure.VIDEO, "电视无法解码该视频")
                 } else if (result.rows("audio_tracks").isNotEmpty() && !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) {
-                    recover(TvFailure.AUDIO, "音轨不支持")
+                    recover(StreamFailure.AUDIO, "音轨不支持")
                 } else if (stream.nativeSubtitle >= 0 && !player.selectBitmap(tracks, stream.nativeSubtitle)) {
                     activity.message("电视无法显示此图片字幕，可切换兼容模式")
                 }
@@ -164,7 +163,7 @@ internal class TvPlayback(
                 if (state != Player.STATE_ENDED || ended || media !== player) return
                 val observed = offset + maxOf(player.currentPosition, player.duration.coerceAtLeast(0))
                 if (duration > 0 && observed < duration - maxOf(5000L, duration / 100)) {
-                    recover(TvFailure.READ, "播放提前中断")
+                    recover(StreamFailure.READ, "播放提前中断")
                     return
                 }
                 ended = true

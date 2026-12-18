@@ -1,4 +1,4 @@
-package com.monkeydog.dinosaur.tv
+package com.monkeydog.dinosaur.android
 
 import android.media.MediaCodecList
 import android.media.MediaFormat
@@ -7,9 +7,6 @@ import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
-import com.monkeydog.dinosaur.android.Api
-import com.monkeydog.dinosaur.android.playback
-import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 
 private fun hardwareHevc(item: JSONObject): Boolean {
@@ -27,31 +24,31 @@ private fun hardwareHevc(item: JSONObject): Boolean {
     }.getOrDefault(false)
 }
 
-internal data class TvNativeStream(
+internal data class NativeStream(
     val info: JSONObject,
-    val route: TvStream,
+    val route: StreamRoute,
     val nativeSubtitle: Int = -1,
     val skippedBitmap: Boolean = false,
 )
 
 // Playback metadata alone never starts FFmpeg. Only open the chosen stream.
-internal fun Api.tvStream(id: Long, start: Long?, policy: TvStreamPolicy): TvNativeStream {
+internal fun Api.nativeStream(id: Long, start: Long?, policy: StreamPolicy): NativeStream {
     val first = playback(id, policy.query(start))
     val item = first.getJSONObject("item")
     val codec = item.optString("video_codec")
-    if (codec != "hevc" || policy.mode != "auto") return TvNativeStream(first, TvStream.SERVER)
+    if (codec != "hevc" || policy.mode != "auto") return NativeStream(first, StreamRoute.SERVER)
     val bitmap = !first.getJSONObject("plan").isNull("subtitle")
     val selected = policy.subtitle ?: first.optInt("selected_subtitle", 0)
     val text = first.rows("subtitles").filter { it.optString("kind") == "embedded" }
     val index = text.indexOfFirst { it.getInt("id") == selected && it.optString("codec") == "hdmv_pgs_subtitle" }
     val route = policy.choose(codec, hardwareHevc(item), bitmap, index >= 0)
-    if (route == TvStream.SERVER) return TvNativeStream(first, route)
+    if (route == StreamRoute.SERVER) return NativeStream(first, route)
     val result = playback(id, policy.query(start, route))
-    val skip = bitmap && route == TvStream.REMUX
+    val skip = bitmap && route == StreamRoute.REMUX
     if (!skip && !first.isNull("selected_subtitle")) {
         result.put("selected_subtitle", first.getInt("selected_subtitle"))
     }
-    return TvNativeStream(result, route, if (skip) -1 else index, skip)
+    return NativeStream(result, route, if (skip) -1 else index, skip)
 }
 
 internal fun ExoPlayer.selectBitmap(tracks: Tracks, index: Int): Boolean {

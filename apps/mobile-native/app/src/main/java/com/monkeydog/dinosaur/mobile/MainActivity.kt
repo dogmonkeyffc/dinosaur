@@ -16,7 +16,12 @@ class MainActivity : Activity() {
     internal val worker = Executors.newSingleThreadExecutor()
     internal lateinit var vault: Accounts
     internal var accounts = emptyList<Account>()
+    private val updates = PhoneUpdates(this)
     internal var account: Account? = null
+        set(value) {
+            field = value
+            updates.check()
+        }
     private val switches = com.monkeydog.dinosaur.android.TerminalSwitch(this, worker, { account }, { vault })
     internal val api get() = requireNotNull(account).api
     internal lateinit var content: LinearLayout
@@ -41,7 +46,6 @@ class MainActivity : Activity() {
         }
         account = accounts.firstOrNull { it.key == vault.active } ?: accounts.firstOrNull()
         if (account == null) showAccounts() else catalog.show()
-        account?.let { com.monkeydog.dinosaur.android.Updates.check(this, it.api, true) }
         if (state == null) handleLink(intent.data)
     }
 
@@ -187,9 +191,11 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         switches.start()
+        updates.start()
     }
 
     override fun onStop() {
+        updates.stop()
         switches.stop()
         playback?.pause()
         super.onStop()

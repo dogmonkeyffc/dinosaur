@@ -25,7 +25,12 @@ internal object Updates {
 
     private fun path(activity: Activity) = "/api/apks/" + activity.packageName.substringAfterLast('.')
 
-    fun check(activity: Activity, api: Api, automatic: Boolean = false) = with(activity) {
+    fun check(
+        activity: Activity,
+        api: Api,
+        automatic: Boolean = false,
+        accept: () -> Boolean = { true },
+    ) = with(activity) {
         if (!busy.compareAndSet(false, true)) {
             if (!automatic) notice("正在检查或下载更新")
             return@with
@@ -39,6 +44,7 @@ internal object Updates {
             runOnUiThread {
                 busy.set(false)
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                if (automatic && (result.isFailure || !accept())) return@runOnUiThread
                 val update = result.getOrNull()
                 if (update != null) {
                     AlertDialog.Builder(activity)

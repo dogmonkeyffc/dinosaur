@@ -1,5 +1,7 @@
 package com.monkeydog.dinosaur.tv
 
+import com.monkeydog.dinosaur.android.StreamPolicy
+
 import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 
@@ -50,7 +52,7 @@ internal class TvOptions(
         recovered = false
     }
 
-    fun policy() = TvStreamPolicy(
+    fun policy() = StreamPolicy(
         mode, quality, audio, subtitle.takeIf { burn }, automatic, remux,
     )
 

@@ -96,11 +96,13 @@ func TestMobileAdminGrantExpiresAndCannotOutliveDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	status(t, exchangeAdmin(t, s, code), 401)
+	// Issue the grant before shortening the parent, since authenticated requests renew it.
+	code = adminCode(t, s, native.Token)
 	deadline := time.Now().Add(30 * time.Second).Unix()
 	if _, err := db.DB.Exec(`UPDATE sessions SET expires_at=? WHERE token_hash=?`, deadline, auth.TokenHash(native.Token)); err != nil {
 		t.Fatal(err)
 	}
-	w := exchangeAdmin(t, s, adminCode(t, s, native.Token))
+	w := exchangeAdmin(t, s, code)
 	status(t, w, 303)
 	if w.Result().Cookies()[0].Expires.Unix() > deadline {
 		t.Fatal("embedded browser outlives its device")

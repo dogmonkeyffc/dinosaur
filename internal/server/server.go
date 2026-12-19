@@ -68,7 +68,7 @@ func New(c config.Config, db *store.Store, logger *slog.Logger) (*Server, error)
 	}
 	s := &Server{config: c, store: db, logger: logger, hasher: h, limiter: auth.NewLimiter(), dummyHash: dummy}
 	s.disks = local.Reader{}
-	s.devices = deviceauth.Service{Repository: db, TTL: c.SessionTTL}
+	s.devices = deviceauth.Service{Repository: db, TTL: deviceauth.SessionLifetime}
 	s.serverID, err = db.ServerID(context.Background())
 	if err != nil {
 		return nil, err

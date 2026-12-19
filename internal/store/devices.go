@@ -30,7 +30,23 @@ func (s *Store) RevokeDevice(ctx context.Context, userID int64, id string) error
 }
 
 func (s *Store) SessionUserKind(ctx context.Context, hash, kind string) (User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `SELECT u.id,u.username,u.password_hash,u.role,u.disabled,u.created_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.kind=? AND s.expires_at>? AND u.disabled=0`, hash, kind, time.Now().Unix()))
+	now := time.Now()
+	var u User
+	var expires int64
+	err := s.DB.QueryRowContext(ctx, `SELECT u.id,u.username,u.password_hash,u.role,u.disabled,u.created_at,s.expires_at
+ FROM sessions s JOIN users u ON u.id=s.user_id
+ WHERE s.token_hash=? AND s.kind=? AND s.expires_at>? AND u.disabled=0`, hash, kind, now.Unix()).
+		Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Disabled, &u.CreatedAt, &expires)
+	if err != nil {
+		return User{}, err
+	}
+	// Limit writes from the eight-second foreground heartbeat to once per hour.
+	until := now.Add(deviceauth.SessionLifetime).Unix()
+	if kind == "device" && expires <= until-3600 {
+		_, err = s.DB.ExecContext(ctx, `UPDATE sessions SET expires_at=? WHERE token_hash=? AND kind='device'
+ AND expires_at=? AND expires_at>?`, until, hash, expires, time.Now().Unix())
+	}
+	return u, err
 }
 
 func (s *Store) ServerID(ctx context.Context) (string, error) {

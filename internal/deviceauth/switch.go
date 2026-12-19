@@ -7,7 +7,10 @@ import (
 	"dinosaur/internal/auth"
 )
 
+const SessionLifetime = 90 * 24 * time.Hour
+
 type Terminal struct {
+	Online   bool   `json:"online"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	UserID   int64  `json:"user_id"`

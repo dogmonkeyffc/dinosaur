@@ -40,8 +40,20 @@ internal class TerminalSwitch(
         }
         pending = true
         worker.execute {
+            var revoked = false
             val result = runCatching {
-                val response = previous.api.request("/api/devices/switch", "POST")
+                val response = try {
+                    previous.api.request("/api/devices/switch", "POST")
+                } catch (error: ApiFailure) {
+                    if (error.status != 401) throw error
+                    val storage = vault()
+                    val saved = storage.load()
+                    if (saved.any { it.token == previous.token }) {
+                        storage.save(saved.filterNot { it.token == previous.token })
+                        revoked = true
+                    }
+                    return@runCatching null
+                }
                 if (!response.has("token")) return@runCatching null
                 val id = response.getJSONObject("user").getLong("id")
                 val key = previous.server.getString("id") + "_" + id
@@ -57,7 +69,11 @@ internal class TerminalSwitch(
                 pending = false
                 if (activity.isDestroyed || activity.isFinishing) return@post
                 val next = result.getOrNull()
-                if (next != null && current()?.token == previous.token) {
+                if (revoked && current()?.token == previous.token) {
+                    stop()
+                    Toast.makeText(activity, "登录已失效，请重新登录", Toast.LENGTH_SHORT).show()
+                    activity.recreate()
+                } else if (next != null && current()?.token == previous.token) {
                     stop()
                     vault().active = next.key
                     Toast.makeText(activity, "已切换到 " + next.user.getString("username"), Toast.LENGTH_SHORT).show()

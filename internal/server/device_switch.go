@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Server) terminals(w http.ResponseWriter, r *http.Request) {
-	items, err := s.store.OnlineTerminals(r.Context())
+	items, err := s.store.Terminals(r.Context(), r.URL.Query().Get("all") == "1")
 	if err != nil {
 		s.internal(w, r, err)
 		return
@@ -53,4 +53,18 @@ func (s *Server) pollSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, session)
+}
+
+func (s *Server) revokeTerminal(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Owner int64 `json:"current_user_id"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if err := s.store.RevokeDevice(r.Context(), body.Owner, r.PathValue("id")); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }

@@ -11,12 +11,15 @@ import (
 )
 
 func (s *Store) OnlineTerminals(ctx context.Context) ([]deviceauth.Terminal, error) {
+	return s.Terminals(ctx, false)
+}
+func (s *Store) Terminals(ctx context.Context, includeOffline bool) ([]deviceauth.Terminal, error) {
 	now := time.Now()
 	rows, err := s.DB.QueryContext(ctx, `SELECT d.device_id,d.device_name,u.id,u.username,
- COALESCE(t.username,'') FROM device_switches x JOIN sessions d ON x.device_hash=d.token_hash
+ COALESCE(t.username,''),COALESCE(x.seen>?,0) FROM sessions d LEFT JOIN device_switches x ON x.device_hash=d.token_hash
  JOIN users u ON u.id=d.user_id LEFT JOIN users t ON t.id=x.target AND x.deadline>? AND x.requested_by IS NOT NULL
- WHERE d.kind='device' AND d.expires_at>? AND u.disabled=0 AND x.seen>? ORDER BY d.device_name,d.device_id`,
-		now.Unix(), now.Unix(), now.Add(-deviceauth.OnlineWindow).Unix())
+ WHERE d.kind='device' AND d.expires_at>? AND u.disabled=0 AND (? OR x.seen>?) ORDER BY d.device_name,d.device_id`,
+		now.Add(-deviceauth.OnlineWindow).Unix(), now.Unix(), now.Unix(), includeOffline, now.Add(-deviceauth.OnlineWindow).Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +27,7 @@ func (s *Store) OnlineTerminals(ctx context.Context) ([]deviceauth.Terminal, err
 	result := []deviceauth.Terminal{}
 	for rows.Next() {
 		var d deviceauth.Terminal
-		if err := rows.Scan(&d.ID, &d.Name, &d.UserID, &d.Username, &d.Pending); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.UserID, &d.Username, &d.Pending, &d.Online); err != nil {
 			return nil, err
 		}
 		result = append(result, d)

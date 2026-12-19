@@ -18,7 +18,6 @@ internal data class Account(val data: JSONObject) {
     val user = data.getJSONObject("user")
     val origin = serverOrigin(server.getString("url"))
     val token = data.getString("token").also { require(it.matches(Regex("[A-Za-z0-9_-]{43}"))) }
-    val expired get() = data.optLong("expires_at") <= System.currentTimeMillis() / 1000
     val api get() = Api(origin, token)
 }
 
@@ -56,7 +55,7 @@ internal class Accounts(context: Context) {
                     require(key.matches(Regex("[a-f0-9]{32}_[0-9]+")))
                     JSONObject(legacyValue("dinosaur.account.$key") ?: error("No account"))
                 }
-                Account(data).takeUnless { it.expired }
+                Account(data) // The server renews active sessions beyond the initial expiry.
             }.getOrNull()
         }
         if (persisted == null && result.isNotEmpty()) save(result)

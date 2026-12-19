@@ -10,13 +10,14 @@ interface Terminal {
   name: string;
   username: string;
   user_id: number;
+  online: boolean;
   pending?: string;
 }
 
 const endpoint = '/api/admin/terminals';
 
 export function TerminalAccounts() {
-  const devices = useResource<{ devices: Terminal[] }>(endpoint, 5000);
+  const devices = useResource<{ devices: Terminal[] }>(endpoint + '?all=1', 5000);
   const users = useResource<{ users: (User & { disabled: boolean })[] }>('/api/admin/users', 15000);
   const [choices, setChoices] = useState<Record<string, number>>({});
   const action = useAction();
@@ -35,7 +36,7 @@ export function TerminalAccounts() {
       </div>
       <ErrorMessage error={devices.error || users.error || action.error} />
       {devices.loading && !devices.data && <Loading />}
-      {devices.data?.devices.length === 0 && <p role="status">暂无支持切换的在线终端</p>}
+      {devices.data?.devices.length === 0 && <p role="status">暂无已登录终端</p>}
       <ul className="device-list">
         {devices.data?.devices.map((device) => {
           const available =
@@ -50,6 +51,7 @@ export function TerminalAccounts() {
                 <strong>{name}</strong>
                 <span>
                   {device.username}
+                  {device.online ? ' · 在线' : ' · 离线'}
                   {device.pending && ' → ' + device.pending + '（等待终端接收）'}
                 </span>
               </div>
@@ -59,7 +61,7 @@ export function TerminalAccounts() {
                 label="切换到"
                 value={target?.id || ''}
                 sx={{ minWidth: 150 }}
-                disabled={!!device.pending || !available.length || action.busy}
+                disabled={!device.online || !!device.pending || !available.length || action.busy}
                 onChange={(event) => setChoices({ ...choices, [device.id]: Number(event.target.value) })}
               >
                 {available.map((user) => (
@@ -69,7 +71,7 @@ export function TerminalAccounts() {
                 ))}
               </TextField>
               <Button
-                disabled={!target || !!device.pending || action.busy}
+                disabled={!device.online || !target || !!device.pending || action.busy}
                 onClick={() => {
                   if (
                     !target ||
@@ -95,6 +97,22 @@ export function TerminalAccounts() {
                 }}
               >
                 切换账号
+              </Button>
+              <Button
+                color="error"
+                disabled={action.busy}
+                onClick={() => {
+                  if (!window.confirm(`撤销 ${name} 上 ${device.username} 的登录？`)) return;
+                  action.run(async () => {
+                    await api(endpoint + '/' + device.id + '/revoke', {
+                      method: 'POST',
+                      body: { current_user_id: device.user_id },
+                    });
+                    devices.reload();
+                  });
+                }}
+              >
+                撤销登录
               </Button>
             </li>
           );

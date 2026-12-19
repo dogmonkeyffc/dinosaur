@@ -16,12 +16,19 @@ func clearEnv(t *testing.T) {
 }
 func TestLoad(t *testing.T) {
 	clearEnv(t)
+	if err := os.Unsetenv("DINOSAUR_SESSION_TTL"); err != nil {
+		t.Fatal(err)
+	}
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.SessionTTL != 7*24*time.Hour || c.CookieSecure {
+	if c.SessionTTL != 90*24*time.Hour || c.CookieSecure {
 		t.Fatalf("bad defaults %+v", c)
+	}
+	t.Setenv("DINOSAUR_SESSION_TTL", "168h")
+	if custom, err := Load(); err != nil || custom.SessionTTL != 7*24*time.Hour {
+		t.Fatalf("bad override: %v %v", custom.SessionTTL, err)
 	}
 	for _, tc := range []struct{ key, value string }{
 		{"DINOSAUR_ADDR", "invalid"}, {"DINOSAUR_ADDR", "localhost:99999"}, {"DINOSAUR_SESSION_TTL", "0s"}, {"DINOSAUR_SESSION_TTL", "not-a-duration"}, {"DINOSAUR_REQUEST_TIMEOUT", "-1s"}, {"DINOSAUR_COOKIE_SECURE", "maybe"}, {"DINOSAUR_DATA_DIR", ""}, {"DINOSAUR_DATABASE_PATH", ":memory:"}, {"DINOSAUR_SETUP_TOKEN", "short"}, {"DINOSAUR_PUBLIC_URL", "https://example.com/path"}, {"DINOSAUR_PUBLIC_URL", "https://example.com"},

@@ -61,7 +61,7 @@ func Load() (Config, error) {
 		name, fallback string
 		target         *time.Duration
 	}{
-		{"DINOSAUR_SESSION_TTL", "168h", &c.SessionTTL},
+		{"DINOSAUR_SESSION_TTL", "2160h", &c.SessionTTL},
 		{"DINOSAUR_REQUEST_TIMEOUT", "15s", &c.RequestTimeout},
 		{"DINOSAUR_SHUTDOWN_TIMEOUT", "10s", &c.ShutdownTimeout},
 	} {

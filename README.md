@@ -108,7 +108,7 @@ curl -sS -X POST -b /tmp/dinosaur-cookies.txt \
 | 任意 | `/api/admin/*` | 管理员权限边界，尚未实现的接口返回 501 |
 | 任意 | `/api/media/*`、`/api/playback/*` | 登录权限边界，尚未实现的媒体、字幕与播放接口返回 501 |
 
-除初始化和登录外，所有写操作都需要 Cookie 和 `X-CSRF-Token`。最后一个有效管理员不能被禁用。会话默认固定 7 天过期，不自动续期；过期会话在后续登录时清理。退出、改密和禁用后，原 Cookie 立即无法通过后续请求的认证；重启保留尚未过期的会话。
+除初始化和登录外，所有写操作都需要 Cookie 和 `X-CSRF-Token`。最后一个有效管理员不能被禁用。普通网页会话默认固定 90 天过期，不自动续期；过期会话在后续登录时清理。退出、改密和禁用后，原 Cookie 立即无法通过后续请求的认证；重启保留尚未过期的会话。
 
 ## 配置
 
@@ -122,7 +122,7 @@ curl -sS -X POST -b /tmp/dinosaur-cookies.txt \
 | `DINOSAUR_FFMPEG_PATH` | `ffmpeg` | 封面提取与兼容播放的可执行文件路径 |
 | `DINOSAUR_FFPROBE_PATH` | `ffprobe` | 媒体信息探测的可执行文件路径 |
 | `DINOSAUR_SETUP_TOKEN` | 自动生成 | 可选初始化令牌，至少 32 字节 |
-| `DINOSAUR_SESSION_TTL` | `168h` | Session 固定有效期 |
+| `DINOSAUR_SESSION_TTL` | `2160h` | 普通网页会话固定有效期 |
 | `DINOSAUR_REQUEST_TIMEOUT` | `15s` | 当前 JSON API 请求超时 |
 | `DINOSAUR_SHUTDOWN_TIMEOUT` | `10s` | 优雅退出等待时间 |
 | `DINOSAUR_COOKIE_SECURE` | `false` | 是否要求浏览器仅通过 HTTPS 发送 Cookie |

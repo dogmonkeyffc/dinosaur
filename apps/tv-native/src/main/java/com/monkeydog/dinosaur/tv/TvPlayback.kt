@@ -9,9 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import org.json.JSONObject
 
 @androidx.media3.common.util.UnstableApi
@@ -33,6 +31,7 @@ internal class TvPlayback(
     private var sourceDuration = 0.0
     private var direct = false
     private var ended = false
+    val memory = TvPlaybackMemory(activity)
     private val recovery = StreamRecovery()
     private val options = TvOptions(activity, controls, {
         recovery.reset()
@@ -80,6 +79,7 @@ internal class TvPlayback(
         ended = false
         if (advance) {
             recovery.reset()
+            memory.budget.resetRetries()
             options.resetTracks()
         }
         val policy = options.policy()
@@ -105,17 +105,11 @@ internal class TvPlayback(
         offset = if (direct) 0 else start
         sourceDuration = item.optDouble("duration", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
         duration = (sourceDuration * 1000).toLong()
-        val index = videos.indexOf(id)
-        if (index >= 0) {
-            next = videos.getOrNull(index + 1) ?: 0L
-            previous = videos.getOrNull(index - 1) ?: 0L
-        } else {
-            next = result.optJSONObject("next_episode")?.optLong("id") ?: 0L
-        }
+        next = if (videos.isEmpty()) result.optJSONObject("next_episode")?.optLong("id") ?: 0L else adjacent(1)
+        previous = adjacent(-1)
         options.loaded(result)
         val source = MediaItem.fromUri(api.stream(result.getString("stream_url"), offset))
-        val http = OkHttpDataSource.Factory(Api.http).setDefaultRequestProperties(api.headers)
-        val player = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build()
+        val player = memory.createPlayer(api)
         media = player
         controls.view.player = player
         controls.ready(
@@ -129,23 +123,29 @@ internal class TvPlayback(
         var checkedTracks = false
         fun recover(failure: StreamFailure, message: String, error: androidx.media3.common.PlaybackException? = null) {
             val resume = position().takeIf { it > 0 } ?: start
-            val action = recovery.decide(failure, resume, stream.route, options.policy().mode)
+            val oom = error?.hasMemoryCause() == true
+            val autoplay = player.playWhenReady
+            val action = if (oom) {
+                memory.trim()
+                detach()
+                if (memory.budget.retryAfterOom()) RecoveryAction.RETRY else RecoveryAction.STOP
+            } else recovery.decide(failure, resume, stream.route, options.policy().mode)
             ClientReports.playback(api, id, resume, result.getJSONObject("plan").getString("mode"), failure, action, error)
             android.util.Log.w("TvPlayback", "$id $resume $failure $message $action")
             when (action) {
-                RecoveryAction.RETRY -> activity.message("$message，正在重试")
+                RecoveryAction.RETRY -> activity.message(if (oom) "内存不足，正在降低缓冲重试" else "$message，正在重试")
                 RecoveryAction.REMUX -> options.retryAudio()
                 RecoveryAction.COMPATIBLE -> options.fallback(message)
                 RecoveryAction.STOP -> {
                     detach()
-                    controls.failure(message) {
+                    controls.failure(if (oom) "内存不足，播放已停止" else message) {
                         recovery.reset()
                         open(id, resume)
                     }
                     return
                 }
             }
-            open(id, resume)
+            open(id, resume, autoplay = autoplay)
         }
         player.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
@@ -211,6 +211,7 @@ internal class TvPlayback(
         if (direct) player.seekTo(target) else open(id, target)
     }
 
+    private fun adjacent(step: Int) = videos.indexOf(id).takeIf { it >= 0 }?.let { videos.getOrNull(it + step) } ?: 0L
     private fun next() = advance(next)
     private fun previous() = advance(previous)
 
@@ -241,5 +242,6 @@ internal class TvPlayback(
         media = null
         controls.view.player = null
         player?.release()
+        memory.released()
     }
 }

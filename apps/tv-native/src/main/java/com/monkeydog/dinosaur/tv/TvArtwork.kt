@@ -79,6 +79,8 @@ internal class TvArtwork(private val activity: TvActivity) {
         }
     }
 
+    fun clearCache() = cache.evictAll()
+
     fun close() {
         worker.shutdownNow()
         cache.evictAll()

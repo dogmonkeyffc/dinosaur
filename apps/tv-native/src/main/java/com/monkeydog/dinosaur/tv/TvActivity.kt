@@ -203,6 +203,18 @@ class TvActivity : Activity() {
         super.onStop()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) {
+            if (player == null) artwork.clearCache() else player?.memory?.trim()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (player == null) artwork.clearCache() else player?.memory?.trim()
+    }
+
     override fun onDestroy() {
         while (stack.isNotEmpty()) stack.removeLast().leave()
         artwork.close()

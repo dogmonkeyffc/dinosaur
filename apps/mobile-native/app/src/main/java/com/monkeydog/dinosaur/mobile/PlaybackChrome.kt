@@ -116,6 +116,9 @@ internal class PlaybackChrome(
         includeFontPadding = false
     }
 
+    fun subtitleInset() = if (controls.visibility == View.VISIBLE) controls.height + activity.dp(8)
+        else activity.dp(24)
+
     fun tick(position: Long, duration: Long) {
         if (!seeking) {
             track.progress = position.coerceIn(0, duration).toInt()

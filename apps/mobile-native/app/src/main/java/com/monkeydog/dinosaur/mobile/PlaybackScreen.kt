@@ -169,7 +169,15 @@ internal class PlaybackScreen(
             }
         }, FrameLayout.LayoutParams(-1, -1))
         caption = TextView(this).apply { gravity = Gravity.CENTER; textSize = 18f; setTextColor(Color.WHITE) }
-        root.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(100) })
+        root.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val inset = chrome?.subtitleInset() ?: dp(24)
+            val layout = caption.layoutParams as FrameLayout.LayoutParams
+            if (layout.bottomMargin != inset) {
+                layout.bottomMargin = inset
+                caption.layoutParams = layout
+            }
+        }
         val item = info.optJSONObject("item")
         val title = listOf(item?.optString("series_title"), item?.optString("title"))
             .filterNotNull().filter(String::isNotBlank).joinToString(" · ")

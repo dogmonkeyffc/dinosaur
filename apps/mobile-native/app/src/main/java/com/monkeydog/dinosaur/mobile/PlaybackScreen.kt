@@ -33,6 +33,7 @@ internal class PlaybackScreen(
     private var offset = 0L
     private var duration = 0L
     private var completed = false
+    private val levels = PlaybackLevels(activity)
     private var fullscreen = startLandscape
     private val previousOrientation = activity.requestedOrientation
     internal var rate = 1f
@@ -170,7 +171,7 @@ internal class PlaybackScreen(
             player = this@PlaybackScreen.player
             contentDescription = "显示播放控制"
             setOnClickListener { chrome?.tap() }
-            if (videos.isNotEmpty()) videoSwipe(this) { direction ->
+            videoSwipe(this, root, levels, { fullscreen }, videos.isNotEmpty()) { direction ->
                 adjacentVideo(direction)?.let { switchTo(it) }
             }
         }, FrameLayout.LayoutParams(-1, -1))
@@ -231,13 +232,12 @@ internal class PlaybackScreen(
         else if (current.isPlaying) pause()
         else current.play()
     }
-
     private fun rotate() {
         fullscreen = !fullscreen
+        if (!fullscreen) levels.restore()
         activity.setPlaybackFullscreen(fullscreen, previousOrientation)
         chrome?.setFullscreen(fullscreen)
     }
-
     internal fun position() = offset + (player?.currentPosition ?: 0)
     private fun save(watched: Boolean = false) {
         if (player == null || completed && !watched) return

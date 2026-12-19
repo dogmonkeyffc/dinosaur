@@ -39,7 +39,7 @@ func Subtitles(root, video string, tracks ...media.Track) []Subtitle {
 	}
 	for _, entry := range entries {
 		extension := strings.ToLower(filepath.Ext(entry.Name()))
-		if entry.IsDir() || (extension != ".vtt" && extension != ".srt") {
+		if entry.IsDir() || (extension != ".vtt" && extension != ".srt" && extension != ".ass" && extension != ".ssa") {
 			continue
 		}
 		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
@@ -58,7 +58,7 @@ func Subtitles(root, video string, tracks ...media.Track) []Subtitle {
 		if label == "" {
 			label = "外挂字幕"
 		}
-		result = append(result, Subtitle{ID: externalID, Label: label, Title: strings.Trim(name[len(stem):], ". "), Kind: "external", Delivery: "text", RelativePath: relative})
+		result = append(result, Subtitle{ID: externalID, Label: label, Title: strings.Trim(name[len(stem):], ". "), Kind: "external", Delivery: "text", Codec: strings.TrimPrefix(extension, "."), RelativePath: relative})
 		externalID++
 	}
 	return result

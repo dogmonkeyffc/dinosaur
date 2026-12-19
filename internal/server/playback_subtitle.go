@@ -45,6 +45,8 @@ func (s *Server) playbackSubtitle(w http.ResponseWriter, r *http.Request) {
 	var data []byte
 	if selected.Kind == "embedded" {
 		data, err = s.subtitles.Read(r.Context(), source.Path, -selected.ID-1, position)
+	} else if selected.Codec == "ass" || selected.Codec == "ssa" {
+		data, err = s.subtitles.ReadExternal(r.Context(), source.Root, selected.RelativePath)
 	} else {
 		data, err = streaming.ReadSubtitle(source.Root, selected.RelativePath)
 	}

@@ -1,3 +1,4 @@
+import { ClientErrors } from './ClientErrors';
 import {
   Button,
   Paper,
@@ -74,6 +75,7 @@ export function PlaybackMetricsPage() {
           刷新
         </Button>
       </Heading>
+      <ClientErrors />
       <ErrorMessage error={error} />
       {loading && !items.length && <Loading />}
       {!loading && !error && !items.length && (

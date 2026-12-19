@@ -127,9 +127,10 @@ internal class TvPlayback(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
             .build()
         var checkedTracks = false
-        fun recover(failure: StreamFailure, message: String) {
+        fun recover(failure: StreamFailure, message: String, error: androidx.media3.common.PlaybackException? = null) {
             val resume = position().takeIf { it > 0 } ?: start
             val action = recovery.decide(failure, resume, stream.route, options.policy().mode)
+            ClientReports.playback(api, id, resume, result.getJSONObject("plan").getString("mode"), failure, action, error)
             android.util.Log.w("TvPlayback", "$id $resume $failure $message $action")
             when (action) {
                 RecoveryAction.RETRY -> activity.message("$message，正在重试")
@@ -177,7 +178,7 @@ internal class TvPlayback(
 
             override fun onPlayerError(error: PlaybackException) {
                 if (media !== player) return
-                recover(error.failureType(), "播放错误 ${error.errorCode}")
+                recover(error.failureType(), "播放错误 ${error.errorCode}", error)
             }
         })
         player.setAudioAttributes(AudioAttributes.DEFAULT, true)

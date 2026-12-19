@@ -94,10 +94,11 @@ internal class PlaybackScreen(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
             .build()
         var checked = false
-        fun recover(reason: StreamFailure, message: String) {
+        fun recover(reason: StreamFailure, message: String, error: androidx.media3.common.PlaybackException? = null) {
             if (player !== current) return
             val resume = position().takeIf { it > 0 } ?: start
             val action = recovery.decide(reason, resume, stream.route, options.mode)
+            ClientReports.playback(api, id, resume, result.getJSONObject("plan").getString("mode"), reason, action, error)
             android.util.Log.w("PhonePlayback", "$id $resume $reason $message $action")
             when (action) {
                 RecoveryAction.RETRY -> activity.message("$message，正在重试")
@@ -144,7 +145,7 @@ internal class PlaybackScreen(
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                recover(error.failureType(), "播放错误 ${error.errorCode}")
+                recover(error.failureType(), "播放错误 ${error.errorCode}", error)
             }
         })
         current.setMediaItem(source.build(), if (direct) start else 0)

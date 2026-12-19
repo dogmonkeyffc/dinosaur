@@ -18,6 +18,8 @@ internal class TerminalSwitch(
     private val poll = Runnable { checkAccount() }
 
     fun start() {
+        ClientReports.install(activity)
+        ClientReports.poll(current())
         active = true
         if (!pending) schedule(500)
     }
@@ -34,6 +36,7 @@ internal class TerminalSwitch(
 
     private fun checkAccount() {
         val previous = current()
+        ClientReports.poll(previous)
         if (previous == null) {
             schedule()
             return

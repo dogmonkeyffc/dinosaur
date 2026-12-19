@@ -68,12 +68,7 @@ internal class TvDetails(private val activity: TvActivity, private val api: Api)
             content.addView(activity.label("$title · ${seasonTitle(number)}", 31f, bold = true))
             val episodes = data.rows("seasons").firstOrNull { it.getInt("number") == number }?.rows("episodes").orEmpty()
             if (episodes.isEmpty()) content.addView(activity.label("暂无分集", color = muted))
-            val buttons = episodes.associate { episode ->
-                val id = episode.getLong("id")
-                val title = episode.getString("title")
-                val watched = if (episode.optBoolean("watched")) "✓ " else ""
-                id to activity.control(watched + title) { play(id) }.also { content.addControl(it) }
-            }
+            val buttons = activity.episodeGrid(content, episodes, ::play)
             page.resume = {
                 activity.task(page, { api.request("/api/series/$id") }, {}) { refreshed ->
                     refreshed.rows("seasons").firstOrNull { it.getInt("number") == number }

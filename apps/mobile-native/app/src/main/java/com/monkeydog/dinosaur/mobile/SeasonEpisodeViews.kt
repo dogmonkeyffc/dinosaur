@@ -30,8 +30,19 @@ internal fun MainActivity.seriesEpisodes(
         select(number)
         removeAllViews()
         if (tabs.size > 1) addView(libraryTabs(tabs, number.toLong(), { render(it.toInt()) }))
-        byNumber.getValue(number).rows("episodes").forEach { item ->
-            addWithGap(episodeRow(item) { play(item) }, ui(10))
+        val columns = (resources.configuration.screenWidthDp / 180).coerceIn(2, 6)
+        byNumber.getValue(number).rows("episodes").chunked(columns).forEach { episodes ->
+            addWithGap(phoneRow().apply {
+                gravity = Gravity.TOP
+                episodes.forEach { item ->
+                    addView(episodeRow(item) { play(item) }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = ui(8)
+                    })
+                }
+                repeat(columns - episodes.size) {
+                    addView(View(this@seriesEpisodes), LinearLayout.LayoutParams(0, 1, 1f))
+                }
+            }, ui(10))
         }
     }
     render(first)

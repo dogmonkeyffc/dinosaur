@@ -182,12 +182,16 @@
 
 .series-episodes {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
 
 .series-episode {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
@@ -196,12 +200,24 @@
 
 .series-episode-actions {
   display: flex;
+  margin-top: auto;
   flex-wrap: wrap;
   align-items: start;
   gap: 0.5rem;
 }
 
 @media (max-width: 38rem) {
+  .series-episodes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .series-episode {
+    padding: 0.65rem;
+  }
+  .series-episode h2 {
+    font-size: 1rem;
+  }
+
   .movie-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

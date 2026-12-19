@@ -16,9 +16,11 @@ class MainActivity : Activity() {
     internal val worker = Executors.newSingleThreadExecutor()
     internal lateinit var vault: Accounts
     internal var accounts = emptyList<Account>()
+    internal val remote = PhoneRemote(this)
     private val updates = PhoneUpdates(this)
     internal var account: Account? = null
         set(value) {
+            if (field !== value) remote.disconnect()
             field = value
             updates.check()
         }
@@ -191,14 +193,16 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         switches.start()
+        remote.start()
         updates.start()
     }
 
     override fun onStop() {
         updates.stop()
+        remote.stop()
         switches.stop()
         playback?.pause()
         super.onStop()
     }
-    override fun onDestroy() { playback?.release(); catalog.dispose(); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { remote.release(); playback?.release(); catalog.dispose(); worker.shutdown(); super.onDestroy() }
 }

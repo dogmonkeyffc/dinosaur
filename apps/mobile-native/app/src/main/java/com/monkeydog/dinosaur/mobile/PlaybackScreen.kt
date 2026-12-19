@@ -23,10 +23,10 @@ internal class PlaybackScreen(
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
-    private var id = 0L
+    internal var id = 0L
     private var next = 0L
     private val recovery = StreamRecovery()
-    private val options = PhonePlaybackOptions {
+    internal val options = PhonePlaybackOptions {
         recovery.reset()
         open(id, position())
     }
@@ -35,9 +35,10 @@ internal class PlaybackScreen(
     private var completed = false
     private var fullscreen = startLandscape
     private val previousOrientation = activity.requestedOrientation
-    private var rate = 1f
+    internal var rate = 1f
     private var revision = 0
-    private var info = JSONObject()
+    internal var info = JSONObject()
+    internal var received: (() -> Unit)? = null
     private val progress = PlaybackProgress(activity, api)
     private var chrome: PlaybackChrome? = null
     private lateinit var caption: TextView
@@ -130,7 +131,11 @@ internal class PlaybackScreen(
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) { chrome?.setPlaying(isPlaying) }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (player !== current) return
+                chrome?.setPlaying(isPlaying)
+                if (isPlaying) received?.also { received = null }?.invoke()
+            }
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state != Player.STATE_ENDED || completed || player !== current) return
@@ -233,7 +238,7 @@ internal class PlaybackScreen(
         chrome?.setFullscreen(fullscreen)
     }
 
-    private fun position() = offset + (player?.currentPosition ?: 0)
+    internal fun position() = offset + (player?.currentPosition ?: 0)
     private fun save(watched: Boolean = false) {
         if (player == null || completed && !watched) return
         progress.save(id, if (watched && duration > 0) duration else position(), watched)
@@ -241,5 +246,5 @@ internal class PlaybackScreen(
     fun pause() { player?.pause(); save() }
     private fun detach() { handler.removeCallbacks(tick); player?.release(); player = null }
     fun release() { revision++; pause(); detach(); chrome?.close(); if (fullscreen) rotate() }
-    private fun exit() { release(); activity.playback = null; close() }
+    internal fun exit() { release(); activity.playback = null; close() }
 }

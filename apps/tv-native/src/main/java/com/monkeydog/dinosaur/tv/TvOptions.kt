@@ -40,7 +40,8 @@ internal class TvOptions(
         private set
     private val tracks get() = info.rows("subtitles")
     private val audioTracks get() = info.rows("audio_tracks")
-    private val burn get() = tracks.any { it.optInt("id") == subtitle && it.optString("delivery") == "burn" }
+    private var transferredBurn = false
+    private val burn get() = (info.length() == 0 && transferredBurn) || tracks.any { it.optInt("id") == subtitle && it.optString("delivery") == "burn" }
 
     fun resetTracks() {
         audio = null
@@ -73,6 +74,29 @@ internal class TvOptions(
         if (automatic) {
             subtitle = if (result.isNull("selected_subtitle")) null else result.getInt("selected_subtitle")
             automatic = false
+        }
+    }
+
+    fun remote(command: JSONObject) {
+        val kind = command.getString("kind")
+        if (kind == "open") transferredBurn = command.optBoolean("burn")
+        if (kind == "speed" || kind == "open") {
+            speed = command.optDouble("speed", 1.0).takeIf { it in 0.5..2.0 }?.toFloat() ?: 1f
+            if (kind == "speed") {
+                setSpeed(speed)
+                return
+            }
+        }
+        if (!command.isNull("audio")) audio = command.getInt("audio")
+        if (kind == "subtitle" || command.optBoolean("explicit") || !command.isNull("subtitle")) {
+            subtitle = if (command.isNull("subtitle")) null else command.getInt("subtitle")
+            automatic = false
+            explicitSubtitle = true
+        }
+        if (command.optString("quality").isNotEmpty()) quality = command.getString("quality")
+        if (kind != "open") {
+            if (mode == "original") mode = "auto"
+            reopen()
         }
     }
 

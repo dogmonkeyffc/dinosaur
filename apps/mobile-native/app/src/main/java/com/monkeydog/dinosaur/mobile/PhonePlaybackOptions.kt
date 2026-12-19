@@ -16,7 +16,8 @@ internal class PhonePlaybackOptions(private val reopen: () -> Unit) {
     private var remux = false
     private var recovered = false
 
-    private fun burn(info: JSONObject) = info.rows("subtitles").any {
+    private var transferredBurn = false
+    private fun burn(info: JSONObject) = (info.length() == 0 && transferredBurn) || info.rows("subtitles").any {
         it.optInt("id") == subtitle && it.optString("delivery") == "burn"
     }
 
@@ -31,6 +32,18 @@ internal class PhonePlaybackOptions(private val reopen: () -> Unit) {
             autoSubtitle = false
         }
     }
+
+    fun transfer(target: JSONObject) {
+        transferredBurn = target.optBoolean("burn")
+        quality = target.optString("quality").ifBlank { "auto" }
+        audio = if (target.isNull("audio")) null else target.optInt("audio")
+        subtitle = if (target.isNull("subtitle")) null else target.optInt("subtitle")
+        autoSubtitle = false
+        explicitSubtitle = true
+    }
+
+    fun outgoing(info: JSONObject) = JSONObject().put("explicit", true)
+        .put("burn", burn(info)).put("audio", audio).put("subtitle", subtitle).put("quality", quality)
 
     fun reset() {
         audio = null

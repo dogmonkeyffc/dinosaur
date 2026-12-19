@@ -43,6 +43,9 @@ internal class PlaybackChrome(
                     ellipsize = TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
             }
+            header.addView(phoneAction("投屏", {
+                playback?.let { remote.pick(local = it) }
+            }, 14))
             root.addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             controls.apply {
                 background = playerShade(false)

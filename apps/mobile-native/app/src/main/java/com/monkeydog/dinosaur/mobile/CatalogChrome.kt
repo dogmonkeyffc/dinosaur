@@ -39,6 +39,7 @@ internal class CatalogChrome(private val activity: MainActivity, tab: Int, navig
                 isFocusableInTouchMode = true
                 addView(header)
                 addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(remote.miniBar())
                 addView(bar)
             }
             if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { view, insets ->
@@ -91,6 +92,7 @@ internal fun MainActivity.searchHeading(query: String, settings: () -> Unit, cha
             addView(input, LinearLayout.LayoutParams(0, -1, 1f))
             addView(clear, LinearLayout.LayoutParams(ui(36), -1))
         }, LinearLayout.LayoutParams(0, ui(56), 1f))
+        addView(phoneAction("电视", { remote.pick() }, 14))
         addView(avatar(settings), LinearLayout.LayoutParams(ui(44), ui(44)).apply { leftMargin = ui(14) })
     }
     return row to input

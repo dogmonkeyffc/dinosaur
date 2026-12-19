@@ -21,26 +21,26 @@ internal class TvPlayback(
     private val controls = TvTransport(activity)
     private val page = TvPage(controls.root)
     private val captions = TvCaptions(activity, api, page, controls.subtitle::setScalePercent)
-    private var media: ExoPlayer? = null
-    private var id = 0L
-    private var next = 0L
+    internal var media: ExoPlayer? = null
+    internal var id = 0L
+    internal var next = 0L
     private var previous = 0L
     private var revision = 0
     private var offset = 0L
-    private var duration = 0L
+    internal var duration = 0L
     private var sourceDuration = 0.0
     private var direct = false
     private var ended = false
     val memory = TvPlaybackMemory(activity)
     private val recovery = StreamRecovery()
-    private val options = TvOptions(activity, controls, {
+    internal val options = TvOptions(activity, controls, {
         recovery.reset()
         open(id, position())
     }, {
         captions.reset()
         controls.caption("")
     }, { media?.setPlaybackSpeed(it) })
-    private var info = JSONObject()
+    internal var info = JSONObject()
     private var lastSave = 0L
     private val tick = object : Runnable {
         override fun run() {
@@ -55,7 +55,7 @@ internal class TvPlayback(
         }
     }
 
-    fun show(mediaId: Long) {
+    fun show(mediaId: Long, cast: JSONObject? = null) {
         page.leave = {
             revision++
             pause()
@@ -65,7 +65,8 @@ internal class TvPlayback(
         }
         activity.player = this
         activity.show(page)
-        open(mediaId)
+        if (cast != null) options.remote(cast)
+        open(mediaId, cast?.optLong("position"))
     }
 
     private fun open(mediaId: Long, start: Long? = null, advance: Boolean = false,
@@ -190,7 +191,7 @@ internal class TvPlayback(
         activity.main.post(tick)
     }
 
-    private fun position() = offset + (media?.currentPosition ?: 0)
+    internal fun position() = offset + (media?.currentPosition ?: 0)
 
     private fun save(completed: Boolean = false) {
         if (media == null || (ended && !completed)) return
@@ -203,7 +204,7 @@ internal class TvPlayback(
 
     private fun seek(delta: Long) = seekTo(position() + delta)
 
-    private fun seekTo(value: Long) {
+    internal fun seekTo(value: Long) {
         val player = media ?: return
         val upper = if (duration > 0) (duration - 1000).coerceAtLeast(0) else Long.MAX_VALUE
         val target = value.coerceIn(0, upper)
@@ -212,7 +213,7 @@ internal class TvPlayback(
     }
 
     private fun adjacent(step: Int) = videos.indexOf(id).takeIf { it >= 0 }?.let { videos.getOrNull(it + step) } ?: 0L
-    private fun next() = advance(next)
+    internal fun next() = advance(next)
     private fun previous() = advance(previous)
 
     private fun advance(target: Long) {
@@ -221,7 +222,7 @@ internal class TvPlayback(
         open(target, if (videos.isEmpty()) 0L else null, advance = true)
     }
 
-    private fun toggle() {
+    internal fun toggle() {
         val player = media ?: return
         if (ended) open(id, 0L, autoplay = true)
         else if (player.playWhenReady) pause() else player.play()

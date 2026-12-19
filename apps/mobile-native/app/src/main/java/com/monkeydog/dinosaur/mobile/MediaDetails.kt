@@ -46,6 +46,9 @@ internal class MediaDetails(
                     addView(phoneText(item.getString("title"), 31, bold = true))
                     if (facts.isNotBlank()) addWithGap(phoneText(facts, 16, PHONE_MUTED), dp(8))
                     addWithGap(primary(if (resume) "继续观看" else "播放") { play(id) { movie(id, back) } }, dp(12), -2)
+                    addWithGap(primary("在电视播放") {
+                        remote.pick(id, if (resume) (position * 1000).toLong() else 0L)
+                    }, dp(8), -2)
                     if (resume && duration > 0) addWithGap(ProgressBar(this@with, null, android.R.attr.progressBarStyleHorizontal).apply {
                         progress = (position / duration * 100).roundToInt().coerceIn(0, 100)
                         progressTintList = ColorStateList.valueOf(PHONE_ACCENT)
@@ -119,6 +122,11 @@ internal class MediaDetails(
                     val position = detailScroll().scrollY
                     play(episode.getLong("id")) { series(id, title, back, position, selectedSeason) }
                 }, dp(14), -2)
+            }
+            resume?.let { item ->
+                content.addWithGap(primary("在电视播放") {
+                    remote.pick(item.getLong("id"), (item.optDouble("position", 0.0) * 1000).toLong())
+                }, ui(8), -2)
             }
             content.addWithGap(seriesEpisodes(data.rows("seasons"), selectedSeason, { selectedSeason = it }) { item ->
                 val position = detailScroll().scrollY

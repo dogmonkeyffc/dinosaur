@@ -33,6 +33,7 @@ class TvActivity : Activity() {
     internal val artwork by lazy { TvArtwork(this) }
     internal var player: TvPlayback? = null
     private var signedIn: Account? = null
+    private val remote = TvReceiver(this) { signedIn }
     private val switches = com.monkeydog.dinosaur.android.TerminalSwitch(this, worker, { signedIn }, { vault })
     internal var started = false
         private set
@@ -194,10 +195,12 @@ class TvActivity : Activity() {
         super.onStart()
         started = true
         switches.start()
+        remote.start()
     }
 
     override fun onStop() {
         started = false
+        remote.stop()
         switches.stop()
         player?.pause()
         super.onStop()
@@ -216,6 +219,7 @@ class TvActivity : Activity() {
     }
 
     override fun onDestroy() {
+        remote.close()
         while (stack.isNotEmpty()) stack.removeLast().leave()
         artwork.close()
         worker.shutdown()

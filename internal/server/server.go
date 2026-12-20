@@ -130,6 +130,7 @@ func New(c config.Config, db *store.Store, logger *slog.Logger) (*Server, error)
 	timeoutBody := `{"error":{"code":"request_timeout","message":"request timed out"}}` + "\n"
 	routes := http.NewServeMux()
 	s.mountAPKs(routes)
+	s.mountExternalPlayer(mux, routes)
 	routes.Handle("GET /api/playback/{id}/stream", s.require(false, http.HandlerFunc(s.servePlaybackStream)))
 	routes.Handle("/", http.TimeoutHandler(mux, c.RequestTimeout, timeoutBody))
 	s.handler = s.observe(s.checkOrigin(routes))

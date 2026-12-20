@@ -1,3 +1,4 @@
+import { PotPlayer } from '../playback/PotPlayer';
 import { Button, IconButton, LinearProgress, Paper } from '@mui/material';
 import { ButtonLink } from '../components/ButtonLink';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -75,6 +76,7 @@ export function PlayActions({ item, reload }: { item: Movie; reload: () => void 
           从头播放
         </ButtonLink>
       )}
+      <PotPlayer id={item.id} />
       <WatchedButton item={item} reload={reload} />
     </div>
   );
@@ -160,6 +162,7 @@ export function EpisodeCard({ item, reload }: { item: Movie; reload: () => void 
             从头播放
           </Link>
         )}
+        <PotPlayer id={item.id} />
         <WatchedButton item={item} reload={reload} />
       </div>
     </Paper>

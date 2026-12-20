@@ -1,3 +1,4 @@
+import { potControls } from './PotPlayer';
 import type { PlaybackEngine } from './engine';
 import { escapeHTML, type ArtInstance } from './artplayer';
 import { closeSetting, settingKeyboard, syncOptions, toggleSetting } from './option-menu';
@@ -27,6 +28,7 @@ export function settingsControls(engine: PlaybackEngine) {
     eng: '英语',
   };
   return [
+    ...potControls(engine),
     control(
       engine,
       'audio',

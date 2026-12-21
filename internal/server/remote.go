@@ -26,7 +26,7 @@ func (s *Server) mountRemote(mux *http.ServeMux) {
 		if !decodeJSON(w, r, &state) {
 			return
 		}
-		if len(state.Name) > 256 || len(state.Title) > 2048 || len(state.Ack) > 64 || len(state.Quality) > 16 || state.Position < 0 || state.Duration < 0 {
+		if state.Volume != nil && (*state.Volume < 0 || *state.Volume > 100) || len(state.Name) > 256 || len(state.Title) > 2048 || len(state.Ack) > 64 || len(state.Quality) > 16 || state.Position < 0 || state.Duration < 0 {
 			fail(w, 400, "invalid_state", "invalid playback state")
 			return
 		}

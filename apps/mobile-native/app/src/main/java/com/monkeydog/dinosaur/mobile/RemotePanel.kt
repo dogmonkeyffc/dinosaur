@@ -24,6 +24,11 @@ internal class RemotePanel(private val remote: PhoneRemote) {
     }
     private val episode = a.phoneText("", 16, PHONE_MUTED)
     private val endTime = a.phoneText("", 14, PHONE_MUTED)
+    private val volume = a.remoteStrip(
+        "音量 −" to { remote.command("volume_down") },
+        "静音" to { remote.command(if (remote.state.optBoolean("muted")) "unmute" else "mute") },
+        "音量 +" to { remote.command("volume_up") },
+    )
     private val handoff = a.phoneAction("在手机继续播放", { remote.takeBack() }, 17, PHONE_ACCENT, PHONE_SELECTED)
     private val transport = a.column()
     private val series = a.column()
@@ -69,6 +74,7 @@ internal class RemotePanel(private val remote: PhoneRemote) {
             "下一集" to { episodes(1) }))
         transport.addWithGap(remoteStrip("字幕" to { tracks(true) }, "音轨" to { tracks(false) },
             "倍速" to { rates() }, "清晰度" to { quality() }), ui(10))
+        body.addWithGap(volume, ui(10))
         body.addWithGap(View(a).apply { setBackgroundColor(PHONE_BORDER) }, ui(22), -1, ui(1))
         body.addView(phoneRow().apply {
             addView(remoteKey("电视返回") { remote.command("back") }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -97,6 +103,19 @@ internal class RemotePanel(private val remote: PhoneRemote) {
         episode.visibility = if (episode.text.isBlank()) View.GONE else View.VISIBLE
         transport.visibility = if (s.optLong("media") > 0) View.VISIBLE else View.GONE
         series.visibility = if (s.optLong("series") > 0) View.VISIBLE else View.GONE
+        volume.visibility = if (s.isNull("volume")) View.GONE else View.VISIBLE
+        val fixed = s.optBoolean("fixed_volume")
+        val muted = s.optBoolean("muted")
+        for (i in 0 until volume.childCount) volume.getChildAt(i).isEnabled = !fixed
+        volume.alpha = if (fixed) 0.65f else 1f
+        (volume.getChildAt(2) as TextView).apply {
+            text = when {
+                fixed -> "固定音量"
+                muted -> "取消静音"
+                else -> "静音 · ${s.optInt("volume")}%"
+            }
+            setTextColor(if (muted) PHONE_ACCENT else PHONE_TEXT)
+        }
         handoff.visibility = transport.visibility
         if (playing) toggle.update(PlayerIcon.PAUSE, "暂停") else toggle.update(PlayerIcon.PLAY, "播放")
         if (lastMedia != s.optLong("media")) dragging = false

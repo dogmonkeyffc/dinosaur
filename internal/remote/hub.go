@@ -7,20 +7,23 @@ import (
 )
 
 type State struct {
-	Burn     bool    `json:"burn"`
-	Name     string  `json:"name"`
-	Media    int64   `json:"media"`
-	Title    string  `json:"title"`
-	Position int64   `json:"position"`
-	Duration int64   `json:"duration"`
-	Playing  bool    `json:"playing"`
-	Series   int64   `json:"series"`
-	Next     int64   `json:"next"`
-	Ack      string  `json:"ack"`
-	Speed    float64 `json:"speed"`
-	Subtitle *int    `json:"subtitle"`
-	Audio    *int    `json:"audio"`
-	Quality  string  `json:"quality"`
+	Volume      *int    `json:"volume,omitempty"`
+	Muted       bool    `json:"muted"`
+	FixedVolume bool    `json:"fixed_volume"`
+	Burn        bool    `json:"burn"`
+	Name        string  `json:"name"`
+	Media       int64   `json:"media"`
+	Title       string  `json:"title"`
+	Position    int64   `json:"position"`
+	Duration    int64   `json:"duration"`
+	Playing     bool    `json:"playing"`
+	Series      int64   `json:"series"`
+	Next        int64   `json:"next"`
+	Ack         string  `json:"ack"`
+	Speed       float64 `json:"speed"`
+	Subtitle    *int    `json:"subtitle"`
+	Audio       *int    `json:"audio"`
+	Quality     string  `json:"quality"`
 }
 type Target struct {
 	State
@@ -63,7 +66,7 @@ func (c Command) Valid() bool {
 		return c.Media > 0
 	case "pause", "play", "seek", "speed", "quality", "audio", "subtitle", "next":
 		return c.Media > 0
-	case "up", "down", "left", "right", "ok", "back", "home":
+	case "up", "down", "left", "right", "ok", "back", "home", "volume_up", "volume_down", "mute", "unmute":
 		return true
 	}
 	return false

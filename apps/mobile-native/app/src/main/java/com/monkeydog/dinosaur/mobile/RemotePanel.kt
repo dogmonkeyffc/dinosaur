@@ -13,33 +13,40 @@ internal class RemotePanel(private val remote: PhoneRemote) {
     private val a = remote.activity
     private val dialog = Dialog(a, android.R.style.Theme_Material_NoActionBar)
     private val body = a.column()
-    private val name = a.phoneText("", 20, PHONE_ACCENT, true)
-    private val nowTitle = a.phoneText("", 23, bold = true)
+    private val name = a.phoneText("", 17, PHONE_ACCENT, true)
+    private val nowTitle = a.phoneText("", 22, bold = true)
     private val time = a.phoneText("", 14, PHONE_MUTED)
     private val seek = SeekBar(a)
     private var dragging = false
     private val playing get() = remote.state.optBoolean("playing")
-    private val toggle = a.phoneAction("播放", { remote.command(if (playing) "pause" else "play") })
+    private val toggle = PlayerAction(a, PlayerIcon.PLAY, "播放") {
+        remote.command(if (playing) "pause" else "play")
+    }
+    private val episode = a.phoneText("", 16, PHONE_MUTED)
+    private val endTime = a.phoneText("", 14, PHONE_MUTED)
+    private val handoff = a.phoneAction("在手机继续播放", { remote.takeBack() }, 17, PHONE_ACCENT, PHONE_SELECTED)
     private val transport = a.column()
     private val series = a.column()
     private var lastMedia = -1L
 
-    private fun row(parent: LinearLayout, vararg actions: Pair<String, () -> Unit>) {
-        val line = a.phoneRow()
-        actions.forEach { (label, run) ->
-            val button = if (label == "播放") toggle else a.phoneAction(label, run, 15)
-            button.setPadding(a.ui(3), 0, a.ui(3), 0)
-            line.addView(button, LinearLayout.LayoutParams(0, a.ui(50), 1f).apply { marginEnd = a.ui(5) })
-        }
-        parent.addWithGap(line, a.ui(10))
-    }
-
     fun show(closed: () -> Unit) = with(a) {
-        body.setPadding(ui(18), ui(20), ui(14), ui(30))
-        body.addView(name)
-        body.addWithGap(nowTitle, ui(20))
+        body.setPadding(ui(18), ui(6), ui(18), ui(22))
+        body.addView(phoneRow().apply {
+            addView(PlayerAction(a, PlayerIcon.BACK, "收起") { dismiss() }.apply {
+                rotation = 270f
+            }, ui(54), ui(57))
+            name.maxLines = 1
+            name.ellipsize = android.text.TextUtils.TruncateAt.END
+            addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(remoteKey("断开控制") { remote.disconnect() }.apply { setTextColor(PHONE_MUTED) })
+        })
+        body.addWithGap(nowTitle, ui(18))
+        body.addWithGap(episode, ui(6))
         body.addView(transport)
-        transport.addView(time)
+        val tint = android.content.res.ColorStateList.valueOf(PHONE_ACCENT)
+        seek.thumbTintList = tint
+        seek.progressTintList = tint
+        seek.setPadding(ui(10), 0, ui(10), 0)
         seek.contentDescription = "电视播放进度"
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) { dragging = true }
@@ -48,23 +55,27 @@ internal class RemotePanel(private val remote: PhoneRemote) {
                 seekTo(bar.progress.toLong())
             }
             override fun onProgressChanged(bar: SeekBar, progress: Int, user: Boolean) {
-                if (user) time.text = clock(progress.toLong()) + " / " + clock(bar.max.toLong())
+                if (user) time.text = clock(progress.toLong())
             }
         })
         transport.addView(seek, LinearLayout.LayoutParams(-1, ui(48)))
-        row(transport, "−10 秒" to { skip(-10000) }, "播放" to {}, "+10 秒" to { skip(10000) })
-        transport.addView(series)
-        row(series, "上一集" to { episodes(-1) }, "选集" to { episodes(0) }, "下一集" to { episodes(1) })
-        row(transport, "字幕" to { tracks(true) }, "音轨" to { tracks(false) },
-            "倍速" to { rates() }, "清晰度" to { quality() })
-        row(transport, "在手机继续播放" to { remote.takeBack() })
-        body.addWithGap(phoneText("遥控器", 18, bold = true), ui(24))
-        row(body, "▲" to { remote.command("up") })
-        row(body, "◀" to { remote.command("left") }, "确认" to { remote.command("ok") },
-            "▶" to { remote.command("right") })
-        row(body, "▼" to { remote.command("down") })
-        row(body, "电视返回" to { remote.command("back") }, "电视主页" to { remote.command("home") })
-        row(body, "收起" to { dismiss() }, "断开控制" to { remote.disconnect() })
+        transport.addView(phoneRow().apply {
+            addView(time, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(endTime)
+        })
+        transport.addWithGap(remoteTransport(toggle, ::skip), ui(4))
+        transport.addWithGap(series, ui(16))
+        series.addView(remoteStrip("上一集" to { episodes(-1) }, "选集" to { episodes(0) },
+            "下一集" to { episodes(1) }))
+        transport.addWithGap(remoteStrip("字幕" to { tracks(true) }, "音轨" to { tracks(false) },
+            "倍速" to { rates() }, "清晰度" to { quality() }), ui(10))
+        body.addWithGap(View(a).apply { setBackgroundColor(PHONE_BORDER) }, ui(22), -1, ui(1))
+        body.addView(phoneRow().apply {
+            addView(remoteKey("电视返回") { remote.command("back") }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(remoteKey("电视主页") { remote.command("home") }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        body.addView(remotePad { remote.command(it) })
+        body.addWithGap(handoff, ui(18))
         dialog.setContentView(ScrollView(a).apply {
             setBackgroundColor(PHONE_BG)
             fitsSystemWindows = true
@@ -80,16 +91,21 @@ internal class RemotePanel(private val remote: PhoneRemote) {
     fun update() {
         val s = remote.state
         name.text = s.optString("name") + " · " + s.optString("id").takeLast(5)
-        nowTitle.text = s.optString("title").ifBlank { "电视未播放" }
+        val title = s.optString("title").ifBlank { "电视未播放" }
+        nowTitle.text = title.substringBefore(" · ").trimEnd('：', ':')
+        episode.text = title.substringAfter(" · ", "")
+        episode.visibility = if (episode.text.isBlank()) View.GONE else View.VISIBLE
         transport.visibility = if (s.optLong("media") > 0) View.VISIBLE else View.GONE
         series.visibility = if (s.optLong("series") > 0) View.VISIBLE else View.GONE
-        toggle.text = if (playing) "暂停" else "播放"
+        handoff.visibility = transport.visibility
+        if (playing) toggle.update(PlayerIcon.PAUSE, "暂停") else toggle.update(PlayerIcon.PLAY, "播放")
         if (lastMedia != s.optLong("media")) dragging = false
         lastMedia = s.optLong("media")
         if (!dragging) {
             seek.max = s.optInt("duration")
             seek.progress = s.optInt("position")
-            time.text = clock(s.optLong("position")) + " / " + clock(s.optLong("duration"))
+            time.text = clock(s.optLong("position"))
+            endTime.text = clock(s.optLong("duration"))
         }
     }
 

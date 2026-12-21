@@ -39,7 +39,6 @@ internal class CatalogChrome(private val activity: MainActivity, tab: Int, navig
                 isFocusableInTouchMode = true
                 addView(header)
                 addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
-                addView(remote.miniBar())
                 addView(bar)
             }
             if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { view, insets ->

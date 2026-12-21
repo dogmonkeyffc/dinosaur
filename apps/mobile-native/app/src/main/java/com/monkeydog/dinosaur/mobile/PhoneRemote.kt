@@ -4,8 +4,6 @@ import android.app.AlertDialog
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.View
-import android.widget.LinearLayout
 import com.monkeydog.dinosaur.android.*
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -21,7 +19,6 @@ internal class PhoneRemote(val activity: MainActivity) {
     private var deadline = 0L
     private var source: PlaybackScreen? = null
     private var panel: RemotePanel? = null
-    private var mini: LinearLayout? = null
     private var busy = false
     private var generation = 0
     var state = JSONObject()
@@ -51,13 +48,14 @@ internal class PhoneRemote(val activity: MainActivity) {
         source = null
         panel?.dismiss()
         state = JSONObject()
-        mini?.visibility = View.GONE
         main.removeCallbacks(poll)
     }
 
+    private val needsUpdates get() = active && target.isNotEmpty() && (panel != null || pending.isNotEmpty())
+
     private fun schedule(delay: Long) {
         main.removeCallbacks(poll)
-        if (active && target.isNotEmpty()) main.postDelayed(poll, delay)
+        if (needsUpdates) main.postDelayed(poll, delay)
     }
 
     private fun request(job: (Api) -> JSONObject, done: (JSONObject) -> Unit) {
@@ -124,7 +122,7 @@ internal class PhoneRemote(val activity: MainActivity) {
     }
 
     private fun refresh() {
-        if (!active || target.isEmpty()) return
+        if (!needsUpdates) return
         request({ it.request("/api/remote") }) { result ->
             val current = result.rows("items").find { it.getString("id") == target }
             if (current == null) {
@@ -149,7 +147,6 @@ internal class PhoneRemote(val activity: MainActivity) {
                 }
             }
             panel?.update()
-            mini?.let { updateMini(it) }
             schedule(if (pending.isNotEmpty()) 600 else 1500)
         }
     }
@@ -158,28 +155,9 @@ internal class PhoneRemote(val activity: MainActivity) {
         if (panel != null) return
         val view = RemotePanel(this)
         panel = view
-        view.show { panel = null }
-    }
-
-    fun miniBar(): LinearLayout = activity.phoneRow().also {
-        mini = it
-        updateMini(it)
-    }
-
-    private fun updateMini(row: LinearLayout) = with(activity) {
-        row.removeAllViews()
-        row.visibility = if (target.isEmpty()) View.GONE else View.VISIBLE
-        if (target.isEmpty()) return@with
-        val name = state.optString("title").ifBlank { state.optString("name") }
-        val playing = state.optBoolean("playing")
-        row.addView(phoneText("$name · " + clock(state.optLong("position")), 14, PHONE_ACCENT).apply {
-            maxLines = 1
-            setPadding(ui(16), 0, 0, 0)
-            onTap { show() }
-        }, LinearLayout.LayoutParams(0, ui(48), 1f))
-        if (state.optLong("media") > 0) {
-            row.addView(phoneAction(if (playing) "暂停" else "播放", { command(if (playing) "pause" else "play") }))
-            if (state.optLong("next") > 0) row.addView(phoneAction("下一集", { command("next") }))
+        view.show {
+            if (panel === view) panel = null
+            if (!needsUpdates) main.removeCallbacks(poll)
         }
     }
 

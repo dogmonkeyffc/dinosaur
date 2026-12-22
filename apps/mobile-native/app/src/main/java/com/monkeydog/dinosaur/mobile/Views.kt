@@ -10,6 +10,12 @@ internal fun MainActivity.dp(value: Int) = (value * resources.displayMetrics.den
 internal fun MainActivity.page(
     title: String, previous: (() -> Unit)? = null, close: (() -> Unit)? = null,
 ) {
+    pageWithHeader(title, previous, close, null)
+}
+
+internal fun MainActivity.pageWithHeader(
+    title: String, previous: (() -> Unit)?, close: (() -> Unit)?, header: View?,
+) {
     generation++
     back = previous
     val root = LinearLayout(this).apply {
@@ -29,6 +35,7 @@ internal fun MainActivity.page(
         }, LinearLayout.LayoutParams(ui(48), ui(48)))
     }
     root.addView(heading)
+    if (header != null) root.addView(header, LinearLayout.LayoutParams(-1, -2))
     content = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(ui(22), ui(6), ui(22), ui(40))

@@ -102,31 +102,31 @@ internal class MediaDetails(
     }
 
     private fun series(id: Long, title: String, back: () -> Unit, offset: Int = 0, season: Int? = null): Unit = with(activity) {
-        page(title, back)
+        val header = column().apply { setPadding(ui(22), ui(6), ui(22), ui(10)) }
+        pageWithHeader(title, back, null, header)
         val client = api
         task({ client.request("/api/series/$id") }) { data ->
             val series = data.getJSONObject("series")
             val year = series.optInt("year")
             val overview = series.optJSONObject("metadata")?.optString("overview").orEmpty()
-            if (year > 0 || overview.isNotBlank()) content.addView(column().apply {
-                background = panel(PHONE_SURFACE, 14)
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                if (year > 0) addView(phoneText(year.toString(), 16, PHONE_MUTED))
-                if (overview.isNotBlank()) addWithGap(phoneText(overview, 18), dp(8))
-            })
+            if (year > 0 || overview.isNotBlank()) header.addView(seriesSummary(title, year, overview))
             val resume = data.optJSONObject("resume")
             var selectedSeason = season ?: resume?.optInt("season_number")
             resume?.let { episode ->
                 val verb = if (episode.optDouble("position", 0.0) > 0 && !episode.optBoolean("watched")) "继续观看" else "播放"
-                content.addWithGap(primary("$verb · ${episode.getString("title")}") {
+                val start = primary("$verb · ${episode.getString("title")}") {
                     val position = detailScroll().scrollY
                     play(episode.getLong("id")) { series(id, title, back, position, selectedSeason) }
-                }, dp(14), -2)
-            }
-            resume?.let { item ->
-                content.addWithGap(primary("在电视播放") {
-                    remote.pick(item.getLong("id"), (item.optDouble("position", 0.0) * 1000).toLong())
-                }, ui(8), -2)
+                }.apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                header.addWithGap(phoneRow().apply {
+                    addView(start, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(phoneAction("在电视播放", {
+                        remote.pick(episode.getLong("id"), (episode.optDouble("position", 0.0) * 1000).toLong())
+                    }), LinearLayout.LayoutParams(-2, -2).apply { marginStart = ui(8) })
+                }, ui(12))
             }
             content.addWithGap(seriesEpisodes(data.rows("seasons"), selectedSeason, { selectedSeason = it }) { item ->
                 val position = detailScroll().scrollY
@@ -134,6 +134,28 @@ internal class MediaDetails(
             }, ui(16))
             restoreDetailScroll(offset)
         }
+    }
+
+    private fun MainActivity.seriesSummary(title: String, year: Int, overview: String) = column().apply {
+        background = panel(PHONE_SURFACE, 14)
+        setPadding(ui(14), ui(10), ui(14), ui(10))
+        val compact = resources.configuration.screenHeightDp < 500
+        val summary = phoneText(overview, 17).apply {
+            maxLines = if (compact) 1 else 3
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        if (overview.isNotBlank()) {
+            addView(summary)
+            onTap {
+                android.app.AlertDialog.Builder(this@seriesSummary)
+                    .setTitle(title).setMessage(overview).setPositiveButton("关闭", null).show()
+            }
+        }
+        if (year > 0 || overview.isNotBlank()) addWithGap(phoneRow().apply {
+            val date = if (year > 0) year.toString() else ""
+            addView(phoneText(date, 14, PHONE_MUTED), LinearLayout.LayoutParams(0, -2, 1f))
+            if (overview.isNotBlank()) addView(phoneText("查看简介 ›", 14, PHONE_ACCENT))
+        }, ui(6))
     }
 
     private fun MainActivity.grid(items: List<JSONObject>, client: Api, open: (JSONObject) -> Unit) {

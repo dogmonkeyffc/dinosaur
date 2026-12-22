@@ -33,12 +33,12 @@ internal fun MainActivity.seriesEpisodes(
             addWithGap(phoneRow().apply {
                 gravity = Gravity.TOP
                 episodes.forEach { item ->
-                    addView(episodeRow(item) { play(item) }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    addView(episodeRow(item) { play(item) }, LinearLayout.LayoutParams(0, -1, 1f).apply {
                         marginEnd = ui(8)
                     })
                 }
                 repeat(columns - episodes.size) {
-                    addView(View(this@seriesEpisodes), LinearLayout.LayoutParams(0, 1, 1f))
+                    addView(View(this@seriesEpisodes), LinearLayout.LayoutParams(0, -1, 1f))
                 }
             }, ui(7))
         }
@@ -77,10 +77,15 @@ internal fun MainActivity.episodeRow(item: JSONObject, play: () -> Unit) = colum
     background = panel(PHONE_SURFACE, 12)
     clipToOutline = true
     minimumHeight = ui(62)
-    setPadding(ui(10), ui(9), ui(10), ui(9))
+    val showProgress = resume && duration.isFinite() && duration > 0
+    val barHeight = ui(3)
+    val barGap = ui(3)
+    val bottom = if (showProgress) ui(10) - barHeight - barGap else ui(10)
+    setPadding(ui(10), ui(8), ui(10), bottom)
     val short = title.replace(Regex("^S[0-9]+E[0-9]+ *· *", RegexOption.IGNORE_CASE), "")
     addView(phoneText(if (short == title) title else "$number  $short", 16, bold = true).apply {
         maxLines = 1
+        if (android.os.Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = false
         ellipsize = TextUtils.TruncateAt.END
     })
     val status = when {
@@ -90,14 +95,18 @@ internal fun MainActivity.episodeRow(item: JSONObject, play: () -> Unit) = colum
         duration > 0 -> clock((duration * 1000).toLong())
         else -> numberLabel
     }
-    addWithGap(phoneText(status, 13, if (resume) PHONE_ACCENT else PHONE_MUTED), ui(4))
-    if (resume && duration.isFinite() && duration > 0) {
+    addWithGap(phoneText(status, 13, if (resume) PHONE_ACCENT else PHONE_MUTED).apply {
+        maxLines = 1
+        if (android.os.Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = false
+        ellipsize = TextUtils.TruncateAt.END
+    }, ui(4))
+    if (showProgress) {
         addWithGap(ProgressBar(this@episodeRow, null, android.R.attr.progressBarStyleHorizontal).apply {
             progress = (position / duration * 100).coerceIn(0.0, 100.0).roundToInt()
             progressTintList = ColorStateList.valueOf(PHONE_ACCENT)
             progressBackgroundTintList = ColorStateList.valueOf(0xff445b7c.toInt())
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, ui(9), -1, ui(3))
+        }, barGap, -1, barHeight)
     }
     contentDescription = listOf(title, facts).filter(String::isNotBlank).joinToString("，")
     if (missing) isEnabled = false else onTap(play)

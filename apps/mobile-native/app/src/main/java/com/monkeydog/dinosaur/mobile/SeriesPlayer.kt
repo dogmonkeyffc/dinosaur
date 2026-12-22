@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.mobile
 
+import android.graphics.Rect
 import android.text.TextUtils
 import android.view.View
 import android.widget.FrameLayout
@@ -17,10 +18,11 @@ internal fun List<Long>.neighbor(id: Long, direction: Int): Long? {
 internal fun MainActivity.showSeriesPlayer(data: JSONObject, title: String, back: () -> Unit) {
     val seasons = data.rows("seasons").filter { it.optInt("number", -1) >= 0 }
         .sortedBy { if (it.optInt("number") == 0) Int.MAX_VALUE else it.optInt("number") }
-    val first = seasons.firstOrNull { season ->
-        season.rows("episodes").any { !it.optBoolean("missing") }
+    val resumeId = data.optJSONObject("resume")?.optLong("id")
+    val available = seasons.flatMap { season ->
+        season.rows("episodes").filterNot { it.optBoolean("missing") }.map { season.getInt("number") to it }
     }
-    val episode = first?.rows("episodes")?.firstOrNull { !it.optBoolean("missing") }
+    val episode = available.firstOrNull { it.second.optLong("id") == resumeId } ?: available.firstOrNull()
     if (episode == null) {
         label("暂无可播放分集")
         return
@@ -28,8 +30,8 @@ internal fun MainActivity.showSeriesPlayer(data: JSONObject, title: String, back
     playback?.release()
     val screen = PlaybackScreen(this, api, false, emptyList(), back)
     playback = screen
-    screen.seriesHost = SeriesPlayer(this, screen, title, data, seasons, first.getInt("number"))
-    screen.open(episode.getLong("id"), 0L)
+    screen.seriesHost = SeriesPlayer(this, screen, title, data, seasons, episode.first)
+    screen.open(episode.second.getLong("id"))
 }
 
 @androidx.media3.common.util.UnstableApi
@@ -52,22 +54,11 @@ internal class SeriesPlayer(
             addView(details, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         details.setPadding(a.ui(16), 0, a.ui(16), 0)
-        val resume = data.optJSONObject("resume")
-        details.addView(a.phoneRow().apply {
-            addView(a.phoneText(title.trimEnd('：', ':'), 21, bold = true).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+        details.addView(a.phoneText(title.trimEnd('：', ':'), 21, bold = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = android.view.Gravity.CENTER_VERTICAL
             minimumHeight = a.ui(54)
-            if (resume != null && !resume.optBoolean("missing")) {
-                val code = resume.optString("title").substringBefore(" · ")
-                addView(a.phoneAction("续看 $code", {
-                    screen.switchTo(resume.getLong("id"), null)
-                }, 14).apply {
-                    maxLines = 1
-                    maxWidth = a.ui(156)
-                })
-            }
         })
         val overview = data.optJSONObject("series")?.optJSONObject("metadata")?.optString("overview").orEmpty()
         if (overview.isNotBlank()) description(overview)
@@ -145,6 +136,7 @@ internal class SeriesPlayer(
 
     fun frame(id: Long): FrameLayout {
         if (current != id) {
+            val opening = current == 0L
             current = id
             val number = seasons.find { group -> group.rows("episodes").any { it.optLong("id") == id } }
                 ?.optInt("number")
@@ -153,6 +145,13 @@ internal class SeriesPlayer(
                 renderGrid()
             }
             highlight()
+            if (opening) scroll.post {
+                val card = active ?: return@post
+                val bounds = Rect()
+                card.getDrawingRect(bounds)
+                grid.offsetDescendantRectToMyCoords(card, bounds)
+                if (bounds.bottom > scroll.height) scroll.scrollTo(0, bounds.centerY() - scroll.height / 2)
+            }
         }
         video.removeAllViews()
         return video

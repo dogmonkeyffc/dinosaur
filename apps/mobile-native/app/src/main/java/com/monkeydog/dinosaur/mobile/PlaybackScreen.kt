@@ -21,6 +21,7 @@ internal class PlaybackScreen(
     private val activity: MainActivity, private val api: Api, private val startLandscape: Boolean,
     private val videos: List<Long>, private val close: () -> Unit,
 ) {
+    internal var seriesHost: SeriesPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
     internal var id = 0L
@@ -165,7 +166,7 @@ internal class PlaybackScreen(
         generation++
         back = ::backFromPlayer
         chrome?.close()
-        val root = playbackRoot { fullscreen }
+        val root = seriesHost?.frame(id) ?: playbackRoot { fullscreen }
         root.addView((layoutInflater.inflate(R.layout.video_surface, root, false) as PlayerView).apply {
             useController = false
             player = this@PlaybackScreen.player
@@ -194,25 +195,23 @@ internal class PlaybackScreen(
             player?.setPlaybackSpeed(it)
         }
         chrome = PlaybackChrome(this, root, title, if (player == null) 0 else duration, advance,
-            ::backFromPlayer, ::toggle, ::rotate, ::seek, settings, if (videos.isEmpty()) "下一集" else "下一个视频").apply {
+            ::backFromPlayer, ::toggle, ::rotate, ::seek, settings, if (videos.isEmpty()) "下一集" else "下一个视频", seriesHost != null).apply {
             setFullscreen(fullscreen)
         }
-        setContentView(root)
+        if (seriesHost == null) setContentView(root)
     }
 
-    private fun adjacentVideo(direction: Int): Long? {
-        val index = videos.indexOf(id)
-        return if (index >= 0 && player != null) videos.getOrNull(index + direction) else null
-    }
+    private fun adjacentVideo(direction: Int) =
+        if (player == null) null else videos.neighbor(id, direction)
 
     private fun advance() {
         val target = adjacentVideo(1) ?: next.takeIf { it > 0 } ?: return
         switchTo(target)
     }
 
-    private fun switchTo(target: Long) {
+    internal fun switchTo(target: Long, start: Long? = if (videos.isEmpty()) 0L else null) {
         save()
-        open(target, if (videos.isEmpty()) 0L else null, true)
+        open(target, start, true)
     }
 
     private fun backFromPlayer() {
@@ -234,6 +233,7 @@ internal class PlaybackScreen(
     }
     private fun rotate() {
         fullscreen = !fullscreen
+        seriesHost?.resize(fullscreen)
         if (!fullscreen) levels.restore()
         activity.setPlaybackFullscreen(fullscreen, previousOrientation)
         chrome?.setFullscreen(fullscreen)

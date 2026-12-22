@@ -4,8 +4,6 @@ import android.content.res.ColorStateList
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import com.monkeydog.dinosaur.android.rows
@@ -30,7 +28,7 @@ internal fun MainActivity.seriesEpisodes(
         select(number)
         removeAllViews()
         if (tabs.size > 1) addView(libraryTabs(tabs, number.toLong(), { render(it.toInt()) }))
-        val columns = (resources.configuration.screenWidthDp / 180).coerceIn(2, 6)
+        val columns = (resources.configuration.screenWidthDp / 120).coerceIn(2, 6)
         byNumber.getValue(number).rows("episodes").chunked(columns).forEach { episodes ->
             addWithGap(phoneRow().apply {
                 gravity = Gravity.TOP
@@ -42,7 +40,7 @@ internal fun MainActivity.seriesEpisodes(
                 repeat(columns - episodes.size) {
                     addView(View(this@seriesEpisodes), LinearLayout.LayoutParams(0, 1, 1f))
                 }
-            }, ui(10))
+            }, ui(7))
         }
     }
     render(first)
@@ -75,27 +73,24 @@ internal fun MainActivity.episodeRow(item: JSONObject, play: () -> Unit) = colum
         },
     ).joinToString(" · ")
 
-    background = panel(if (resume) PHONE_SELECTED else PHONE_SURFACE, 20)
+    tag = item.optLong("id")
+    background = panel(PHONE_SURFACE, 12)
     clipToOutline = true
-    minimumHeight = ui(68)
-    setPadding(ui(18), ui(12), ui(14), ui(12))
-    addView(phoneRow().apply {
-        addView(column().apply {
-            addView(phoneText(title, 19, bold = true).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            if (facts.isNotEmpty()) addWithGap(phoneText(facts, 14, if (resume) PHONE_ACCENT else PHONE_MUTED), ui(5))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (!missing) addView(FrameLayout(this@episodeRow).apply {
-            background = panel(if (resume) PHONE_ACCENT else 0xff1d1e21.toInt(), 22)
-            addView(ImageView(this@episodeRow).apply {
-                setImageResource(R.drawable.player_play)
-                setColorFilter(if (resume) PHONE_SELECTED else PHONE_ACCENT)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, FrameLayout.LayoutParams(ui(22), ui(22), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(ui(40), ui(40)).apply { leftMargin = ui(12) })
+    minimumHeight = ui(62)
+    setPadding(ui(10), ui(9), ui(10), ui(9))
+    val short = title.replace(Regex("^S[0-9]+E[0-9]+ *· *", RegexOption.IGNORE_CASE), "")
+    addView(phoneText(if (short == title) title else "$number  $short", 16, bold = true).apply {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
     })
+    val status = when {
+        missing -> "文件不可用"
+        watched -> "已看"
+        resume -> "看到 " + clock((position * 1000).toLong())
+        duration > 0 -> clock((duration * 1000).toLong())
+        else -> numberLabel
+    }
+    addWithGap(phoneText(status, 13, if (resume) PHONE_ACCENT else PHONE_MUTED), ui(4))
     if (resume && duration.isFinite() && duration > 0) {
         addWithGap(ProgressBar(this@episodeRow, null, android.R.attr.progressBarStyleHorizontal).apply {
             progress = (position / duration * 100).coerceIn(0.0, 100.0).roundToInt()

@@ -17,7 +17,7 @@ import android.widget.TextView
 internal class PlaybackChrome(
     private val activity: MainActivity, private val root: FrameLayout, title: String, duration: Long,
     next: (() -> Unit)?, goBack: () -> Unit, toggle: () -> Unit, rotate: () -> Unit, seek: (Long) -> Unit,
-    settings: List<PlayerSetting>, nextLabel: String,
+    settings: List<PlayerSetting>, nextLabel: String, private val inlinePlayer: Boolean,
 ) {
     private val header = activity.phoneRow()
     private val controls = activity.column()
@@ -110,7 +110,7 @@ internal class PlaybackChrome(
         }
     }
 
-    private fun MainActivity.controlSize() = LinearLayout.LayoutParams(minOf(dp(40), resources.displayMetrics.widthPixels / 8), dp(40))
+    private fun MainActivity.controlSize() = LinearLayout.LayoutParams(minOf(dp(40), (resources.displayMetrics.widthPixels - dp(20)) / 8), dp(40))
 
     private fun text(value: String, size: Int) = TextView(activity).apply {
         text = value
@@ -142,12 +142,19 @@ internal class PlaybackChrome(
 
     fun setFullscreen(value: Boolean) {
         fullscreen = value
+        if (inlinePlayer && !value) {
+            header.setPadding(activity.dp(6), 0, activity.dp(6), activity.dp(8))
+            controls.setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(4))
+        } else {
+            header.setPadding(activity.dp(10), activity.dp(12), activity.dp(10), activity.dp(30))
+            controls.setPadding(activity.dp(10), activity.dp(25), activity.dp(10), activity.dp(16))
+        }
         full.update(if (value) PlayerIcon.COLLAPSE else PlayerIcon.FULLSCREEN, if (value) "退出全屏" else "全屏")
         show(true)
     }
 
     fun tap() {
-        if (fullscreen && playing) show(controls.visibility != View.VISIBLE)
+        if ((fullscreen || inlinePlayer) && playing) show(controls.visibility != View.VISIBLE)
     }
 
     fun fail(message: String) {
@@ -165,7 +172,7 @@ internal class PlaybackChrome(
 
     private fun schedule() {
         root.removeCallbacks(hide)
-        if (fullscreen && playing && !seeking && popup == null &&
+        if ((fullscreen || inlinePlayer) && playing && !seeking && popup == null &&
             error.visibility != View.VISIBLE && controls.visibility == View.VISIBLE) root.postDelayed(hide, 5000)
     }
 

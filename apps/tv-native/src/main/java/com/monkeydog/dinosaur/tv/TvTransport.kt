@@ -14,6 +14,7 @@ import org.json.JSONObject
 
 @androidx.media3.common.util.UnstableApi
 internal class TvTransport(private val activity: TvActivity) {
+    var series: TvSeriesPlayer? = null
     val view = PlayerView(activity).apply {
         useController = false
         isFocusable = true
@@ -32,7 +33,7 @@ internal class TvTransport(private val activity: TvActivity) {
     private val top = activity.row().apply {
         background = shade(GradientDrawable.Orientation.TOP_BOTTOM)
         setPadding(activity.dp(30), activity.dp(16), activity.dp(30), activity.dp(32))
-        addView(TvPlayerButton(activity, "返回", R.drawable.player_back, activity::back),
+        addView(TvPlayerButton(activity, "返回", R.drawable.player_back, activity::onBackPressed),
             LinearLayout.LayoutParams(activity.dp(54), activity.dp(46)).apply { marginEnd = activity.dp(10) })
         addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
     }
@@ -68,7 +69,7 @@ internal class TvTransport(private val activity: TvActivity) {
     }
 
     private fun conceal() {
-        view.requestFocus()
+        if (series?.inline != true) view.requestFocus()
         overlay.visibility = View.GONE
         top.visibility = View.GONE
         subtitleMargin(false)
@@ -133,6 +134,7 @@ internal class TvTransport(private val activity: TvActivity) {
     }
 
     fun failure(message: String, retry: () -> Unit) {
+        series?.expand()
         loading()
         heading.text = message
         option("重试", action = retry).requestFocus()
@@ -150,6 +152,7 @@ internal class TvTransport(private val activity: TvActivity) {
     }
 
     fun playing(value: Boolean, ended: Boolean) {
+        series?.playing(value, ended)
         isPlaying = value
         view.keepScreenOn = value
         val title = if (ended) "重播" else if (value) "暂停" else "播放"
@@ -159,7 +162,7 @@ internal class TvTransport(private val activity: TvActivity) {
     }
 
     fun reveal() {
-        if (activity.isInPictureInPictureMode) return
+        if (activity.isInPictureInPictureMode || series?.inline == true) return
         val wasHidden = overlay.visibility != View.VISIBLE
         overlay.visibility = View.VISIBLE
         top.visibility = View.VISIBLE
@@ -206,6 +209,7 @@ internal class TvTransport(private val activity: TvActivity) {
         event: KeyEvent, toggle: () -> Unit, seek: (Long) -> Unit, next: () -> Unit, previous: () -> Unit,
     ): Boolean {
         if (dialog != null || playButton == null) return false
+        if (series?.handlesNavigation(event.keyCode) == true) return false
         val hidden = overlay.visibility == View.GONE
         val code = event.keyCode
         val action: (() -> Unit)? = when (code) {

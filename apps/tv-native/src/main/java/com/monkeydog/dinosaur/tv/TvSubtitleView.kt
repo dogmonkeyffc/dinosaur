@@ -9,6 +9,14 @@ import android.widget.TextView
 
 internal class TvSubtitleView(context: Context) : TextView(context) {
     private var scale = 0
+    private var small = false
+
+    fun preview(value: Boolean) {
+        small = value
+        val percent = scale
+        scale = 0
+        setScalePercent(percent)
+    }
 
     init {
         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -20,7 +28,7 @@ internal class TvSubtitleView(context: Context) : TextView(context) {
     fun setScalePercent(percent: Int) {
         if (percent !in 75..250 || percent == scale) return
         scale = percent
-        val size = 23f * percent / 100
+        val size = (if (small) 10f else 23f) * percent / 100
         if (Build.VERSION.SDK_INT >= 26) {
             // Keep unusually long multiline cues inside the space above the controls.
             val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics).toInt().coerceAtLeast(3)

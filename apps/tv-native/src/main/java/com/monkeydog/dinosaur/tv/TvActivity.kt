@@ -138,7 +138,9 @@ class TvActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    override fun onBackPressed() = back()
+    override fun onBackPressed() {
+        if (player?.series?.collapse() != true) back()
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (player?.key(event) == true) return true

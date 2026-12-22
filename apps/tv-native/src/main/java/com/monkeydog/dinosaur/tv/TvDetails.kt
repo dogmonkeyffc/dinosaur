@@ -3,7 +3,6 @@ package com.monkeydog.dinosaur.tv
 import android.widget.LinearLayout
 import com.monkeydog.dinosaur.android.Api
 import com.monkeydog.dinosaur.android.playback
-import com.monkeydog.dinosaur.android.json
 import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 
@@ -33,50 +32,19 @@ internal class TvDetails(private val activity: TvActivity, private val api: Api)
         if (members.isEmpty()) content.addView(activity.label("暂无篇章", color = muted))
     }
 
-    fun series(id: Long) = detail("/api/series/$id") { content, page, data ->
-        val item = data.getJSONObject("series")
-        heading(content, item)
-        var resume = data.optJSONObject("resume")
-        val resumeButton = activity.control("") { resume?.let { play(it.getLong("id")) } }
-        fun refreshResume() {
-            val itemToResume = resume
-            resumeButton.visibility = if (itemToResume == null) android.view.View.GONE else android.view.View.VISIBLE
-            if (itemToResume != null) {
-                val label = if (itemToResume.optDouble("position", 0.0) > 0 && !itemToResume.optBoolean("watched")) "继续观看" else "播放"
-                resumeButton.text = "$label · ${itemToResume.getString("title")}"
-            }
-        }
-        content.addControl(resumeButton)
-        refreshResume()
-        page.resume = {
-            activity.task(page, { api.request("/api/series/$id") }, {}) {
-                resume = it.optJSONObject("resume")
-                refreshResume()
-            }
-        }
-        val seasons = data.rows("seasons")
-        val cards = seasons.map { season ->
-            val number = season.getInt("number")
-            json("title" to seasonTitle(number), "number" to number, "poster_url" to season.optString("poster_url"))
-        }
-        activity.tvGrid(content, cards, api) { card -> episodes(id, item.getString("title"), card.getInt("number")) }
-        if (seasons.isEmpty()) content.addView(activity.label("暂无季度", color = muted))
-    }
-
-    private fun episodes(id: Long, title: String, number: Int) {
-        detail("/api/series/$id") { content, page, data ->
-            content.addView(activity.label("$title · ${seasonTitle(number)}", 31f, bold = true))
-            val episodes = data.rows("seasons").firstOrNull { it.getInt("number") == number }?.rows("episodes").orEmpty()
-            if (episodes.isEmpty()) content.addView(activity.label("暂无分集", color = muted))
-            val buttons = activity.episodeGrid(content, episodes, ::play)
-            page.resume = {
-                activity.task(page, { api.request("/api/series/$id") }, {}) { refreshed ->
-                    refreshed.rows("seasons").firstOrNull { it.getInt("number") == number }
-                        ?.rows("episodes")?.forEach { item ->
-                            val prefix = if (item.optBoolean("watched")) "✓ " else ""
-                            buttons[item.getLong("id")]?.text = prefix + item.getString("title")
-                        }
-                }
+    fun series(id: Long) = with(activity) {
+        val root = android.widget.FrameLayout(activity)
+        val status = label("正在加载", color = muted)
+        root.addView(status, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+        val page = TvPage(root)
+        show(page)
+        task(page, { api.request("/api/series/$id") }, { status.text = it.message ?: "无法加载详情" }) {
+            val start = firstPlayable(it)
+            if (start == null) status.text = "暂无可播放分集"
+            else {
+                root.removeAllViews()
+                val series = TvSeriesPlayer(activity, root, it)
+                TvPlayback(activity, api, series = series).show(start, existing = page)
             }
         }
     }
@@ -105,5 +73,4 @@ internal class TvDetails(private val activity: TvActivity, private val api: Api)
         }
     }
 
-    private fun seasonTitle(number: Int) = if (number == 0) "特别篇" else "第 $number 季"
 }

@@ -17,10 +17,11 @@ internal class TvPlayback(
     private val activity: TvActivity,
     private val api: Api,
     private val videos: List<Long> = emptyList(),
+    internal val series: TvSeriesPlayer? = null,
 ) {
     private val controls = TvTransport(activity)
-    private val page = TvPage(controls.root)
-    private val captions = TvCaptions(activity, api, page, controls.subtitle::setScalePercent)
+    private lateinit var page: TvPage
+    private val captions by lazy { TvCaptions(activity, api, page, controls.subtitle::setScalePercent) }
     internal var media: ExoPlayer? = null
     internal var id = 0L
     internal var next = 0L
@@ -41,7 +42,7 @@ internal class TvPlayback(
         controls.caption("")
     }, { media?.setPlaybackSpeed(it) })
     internal var info = JSONObject()
-    private var lastSave = 0L
+    private val progress = TvProgress(activity, api)
     private val tick = object : Runnable {
         override fun run() {
             val player = media ?: return
@@ -50,12 +51,13 @@ internal class TvPlayback(
             controls.update(time, duration, offset + player.bufferedPosition, player.videoSize.height,
                 player.playbackState == Player.STATE_BUFFERING)
             controls.caption(captions.at(id, options.subtitle, info, time))
-            if (player.isPlaying && System.currentTimeMillis() - lastSave >= 10000) save()
+            if (player.isPlaying && progress.due()) save()
             activity.main.postDelayed(this, 500)
         }
     }
 
-    fun show(mediaId: Long, cast: JSONObject? = null) {
+    fun show(mediaId: Long, cast: JSONObject? = null, existing: TvPage? = null) {
+        page = existing ?: TvPage(controls.root)
         page.leave = {
             revision++
             pause()
@@ -64,7 +66,8 @@ internal class TvPlayback(
             activity.player = null
         }
         activity.player = this
-        activity.show(page)
+        if (existing == null) activity.show(page)
+        series?.bind(controls) { target -> advance(target, null) }
         if (cast != null) options.remote(cast)
         open(mediaId, cast?.optLong("position"))
     }
@@ -75,6 +78,7 @@ internal class TvPlayback(
         detach()
         captions.reset()
         id = mediaId
+        series?.select(id)
         next = 0
         previous = 0
         ended = false
@@ -195,11 +199,8 @@ internal class TvPlayback(
 
     private fun save(completed: Boolean = false) {
         if (media == null || (ended && !completed)) return
-        val seconds = if (completed && sourceDuration > 0) sourceDuration else position() / 1000.0
-        if (!completed && seconds <= 0) return
-        val mediaId = id
-        lastSave = System.currentTimeMillis()
-        activity.worker.execute { runCatching { api.savePlaybackProgress(mediaId, seconds, completed) } }
+        progress.save(id, position(), sourceDuration, completed)
+        series?.progress(id, position(), completed)
     }
 
     private fun seek(delta: Long) = seekTo(position() + delta)
@@ -216,10 +217,10 @@ internal class TvPlayback(
     internal fun next() = advance(next)
     private fun previous() = advance(previous)
 
-    private fun advance(target: Long) {
+    private fun advance(target: Long, start: Long? = if (videos.isEmpty()) 0L else null) {
         if (target <= 0) return
         save()
-        open(target, if (videos.isEmpty()) 0L else null, advance = true)
+        open(target, start, advance = true)
     }
 
     internal fun toggle() {

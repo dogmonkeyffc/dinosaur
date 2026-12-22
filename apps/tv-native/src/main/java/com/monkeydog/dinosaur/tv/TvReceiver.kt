@@ -73,7 +73,7 @@ internal class TvReceiver(private val activity: TvActivity, private val session:
             "seek" -> currentPlayer?.seekTo(cmd.optLong("position"))
             "next" -> currentPlayer?.next()
             "audio", "subtitle", "quality", "speed" -> currentPlayer?.options?.remote(cmd)
-            "back" -> if (currentPlayer != null || current != null) back()
+            "back" -> if (currentPlayer != null || current != null) onBackPressed()
             "home" -> TvCatalog(activity, account).home()
             "volume_up", "volume_down", "mute", "unmute" -> {
                 val direction = when (kind) {

@@ -1,4 +1,5 @@
 package com.monkeydog.dinosaur.tv
+import com.monkeydog.dinosaur.android.pickEpisode
 
 import com.monkeydog.dinosaur.android.*
 
@@ -121,7 +122,7 @@ internal class TvPlayback(
             info, if (videos.isEmpty()) "下一集" else "下一个",
             if (next > 0) ::next else null, if (previous > 0) ::previous else null,
             ::toggle, ::seek, ::seekTo, options,
-        )
+        ) { activity.pickEpisode(api, info.getJSONObject("item")) { advance(it, null) } }
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, stream.nativeSubtitle < 0)
             .build()

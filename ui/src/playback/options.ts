@@ -1,3 +1,4 @@
+import { episodeControls } from './episodes';
 import { potControls } from './PotPlayer';
 import type { PlaybackEngine } from './engine';
 import { escapeHTML, type ArtInstance } from './artplayer';
@@ -29,6 +30,7 @@ export function settingsControls(engine: PlaybackEngine) {
   };
   return [
     ...potControls(engine),
+    ...episodeControls(engine),
     control(
       engine,
       'audio',

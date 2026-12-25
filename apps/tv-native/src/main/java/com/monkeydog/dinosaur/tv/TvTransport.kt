@@ -1,5 +1,4 @@
 package com.monkeydog.dinosaur.tv
-
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -92,7 +91,7 @@ internal class TvTransport(private val activity: TvActivity) {
 
     fun ready(
         info: JSONObject, nextLabel: String, next: (() -> Unit)?, previous: (() -> Unit)?,
-        toggle: () -> Unit, seek: (Long) -> Unit, seekTo: (Long) -> Unit, options: TvOptions,
+        toggle: () -> Unit, seek: (Long) -> Unit, seekTo: (Long) -> Unit, options: TvOptions, episodes: () -> Unit,
     ) {
         val item = info.getJSONObject("item")
         heading.text = listOf(item.optString("series_title"), item.getString("title"))
@@ -109,6 +108,7 @@ internal class TvTransport(private val activity: TvActivity) {
         option("−10秒") { seek(-10000) }
         option("+10秒") { seek(10000) }
         if (previous != null) option("上一个", R.drawable.player_next, action = previous)
+        if (item.optLong("series_id") > 0) option("选集", action = episodes)
         if (next != null) option(nextLabel, R.drawable.player_next, action = next)
         actions.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
         options.bind()

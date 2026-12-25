@@ -1,5 +1,7 @@
 package com.monkeydog.dinosaur.mobile
 
+import com.monkeydog.dinosaur.android.pickEpisode
+
 import android.graphics.Color
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
@@ -42,6 +44,14 @@ internal class PlaybackChrome(
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
+            }
+            playback?.let { screen ->
+                val item = screen.info.optJSONObject("item")
+                if (item != null && item.optLong("series_id") > 0) {
+                    header.addView(phoneAction("选集", {
+                        pickEpisode(api, item) { if (playback === screen) screen.switchTo(it, null) }
+                    }, 14))
+                }
             }
             header.addView(phoneAction("投屏", {
                 playback?.let { remote.pick(local = it) }

@@ -3,8 +3,14 @@ package com.monkeydog.dinosaur.mobile
 import com.monkeydog.dinosaur.android.StreamPolicy
 import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
+import com.monkeydog.dinosaur.android.CaptionStyle
 
-internal class PhonePlaybackOptions(private val reopen: () -> Unit) {
+internal class PhonePlaybackOptions(
+    private val activity: MainActivity,
+    private val refresh: (CaptionStyle) -> Unit,
+    private val reopen: () -> Unit,
+) {
+    val style = CaptionStyle(activity)
     var mode = "auto"
         private set
     private var quality = "auto"
@@ -29,6 +35,7 @@ internal class PhonePlaybackOptions(private val reopen: () -> Unit) {
     fun loaded(info: JSONObject, skipped: Boolean) {
         if (autoSubtitle || skipped) {
             subtitle = if (skipped || info.isNull("selected_subtitle")) null else info.getInt("selected_subtitle")
+            if (!skipped) subtitle = style.preferred(info, subtitle)
             autoSubtitle = false
         }
     }
@@ -84,7 +91,8 @@ internal class PhonePlaybackOptions(private val reopen: () -> Unit) {
                 }
             },
             PlayerSetting(PlayerIcon.SUBTITLE, "字幕", available && subtitles.isNotEmpty()) {
-                listOf(PlayerOption("关闭字幕", subtitle == null) { changeSubtitle(null) }) +
+                listOf(PlayerOption("文本字幕设置", false) { style.edit(activity) { refresh(style) } },
+                    PlayerOption("关闭字幕", subtitle == null) { changeSubtitle(null) }) +
                     subtitles.map { track ->
                         val key = track.getInt("id")
                         PlayerOption(track.optString("label"), subtitle == key) { changeSubtitle(key) }

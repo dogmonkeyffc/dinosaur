@@ -52,7 +52,7 @@ internal class TvPlayback(
             if (duration <= 0 && player.duration > 0) duration = offset + player.duration
             controls.update(time, duration, offset + player.bufferedPosition, player.videoSize.height,
                 player.playbackState == Player.STATE_BUFFERING)
-            controls.caption(captions.at(id, options.subtitle, info, time))
+            controls.caption(captions.at(id, options.subtitle, info, time - controls.subtitle.style.delay))
             if (player.isPlaying && progress.due()) save()
             activity.main.postDelayed(this, 500)
         }

@@ -3,7 +3,6 @@ package com.monkeydog.dinosaur.mobile
 import com.monkeydog.dinosaur.android.*
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -27,7 +26,7 @@ internal class PlaybackScreen(
     internal var id = 0L
     private var next = 0L
     private val recovery = StreamRecovery()
-    internal val options = PhonePlaybackOptions {
+    internal val options = PhonePlaybackOptions(activity, { style -> style.applyTo(caption); caption.textSize = 18f * style.scale }) {
         recovery.reset()
         open(id, position())
     }
@@ -51,7 +50,7 @@ internal class PlaybackScreen(
             val current = player ?: return
             val position = position()
             if (current.isPlaying) skips.apply(info, position, duration, ::seek)
-            caption.updateText(captions.at(id, options.subtitle, info, position))
+            caption.updateText(captions.at(id, options.subtitle, info, position - options.style.delay))
             chrome?.tick(position, duration)
             if (current.isPlaying && progress.due()) save()
             handler.postDelayed(this, 500)
@@ -176,7 +175,7 @@ internal class PlaybackScreen(
                 adjacentVideo(direction)?.let { switchTo(it) }
             }
         }, FrameLayout.LayoutParams(-1, -1))
-        caption = TextView(this).apply { gravity = Gravity.CENTER; textSize = 18f; setTextColor(Color.WHITE) }
+        caption = TextView(this).apply { gravity = Gravity.CENTER; textSize = 18f * options.style.scale; options.style.applyTo(this) }
         root.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val inset = chrome?.subtitleInset() ?: dp(24)

@@ -1,3 +1,4 @@
+import { preferred } from './textStyle';
 import { changeSource, selectSubtitle, type SourceSelection } from './source';
 import { message } from '../lib/errors';
 import { saveProgress } from '../lib/progress';
@@ -48,7 +49,7 @@ export class PlaybackEngine {
   ) {
     this.audio = info.plan.audio;
     this.quality = info.plan.quality ?? 'auto';
-    this.subtitle = info.selected_subtitle == null ? '' : String(info.selected_subtitle);
+    this.subtitle = preferred(info);
     const Artplayer = window.Artplayer;
     Artplayer.LOG_VERSION = false;
     Artplayer.CONTEXTMENU = false;

@@ -40,9 +40,9 @@
   font-size: 12px;
 }
 #player-video::cue {
-  color: white;
+  color: var(--cue-color, white);
   background: #000b;
-  font-size: clamp(16px, 2vw, 26px);
+  font-size: calc(clamp(16px, 2vw, 26px) * var(--cue-scale, 1));
 }
 @media (max-width: 720px) {
   #player-art .art-control-back-ten,

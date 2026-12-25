@@ -1,3 +1,4 @@
+import { pref } from './textStyle';
 import type { PlaybackEngine } from './engine';
 
 export function clearSubtitles(engine: PlaybackEngine) {
@@ -28,7 +29,9 @@ export function applySubtitle(engine: PlaybackEngine, refresh = false) {
   if (!selected || selected.delivery === 'burn') return;
   const revision = ++engine.subtitleRevision;
   const track = document.createElement('track');
-  const offset = engine.offset;
+  engine.video.style.setProperty('--cue-color', pref('color', 'white'));
+  engine.video.style.setProperty('--cue-scale', pref('size', '1'));
+  const offset = engine.offset - Number(pref('delay', '0'));
   const window = Math.floor(engine.position() / 60);
   engine.subtitleWindow = window;
   track.kind = 'subtitles';
@@ -53,7 +56,7 @@ export function applySubtitle(engine: PlaybackEngine, refresh = false) {
       }
     for (const cue of Array.from(track.track.cues || [])) {
       if (cue instanceof VTTCue) {
-        cue.line = -3;
+        cue.line = -Number(pref('line', '3'));
         cue.snapToLines = true;
       }
     }

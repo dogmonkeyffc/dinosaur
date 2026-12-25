@@ -73,6 +73,7 @@ internal class TvOptions(
         info = result
         if (automatic) {
             subtitle = if (result.isNull("selected_subtitle")) null else result.getInt("selected_subtitle")
+            subtitle = controls.subtitle.style.preferred(result, subtitle)
             automatic = false
         }
     }
@@ -126,7 +127,11 @@ internal class TvOptions(
         controls.option("字幕", R.drawable.player_subtitle, tracks.isNotEmpty()) {
             val choices = tracks
             val selected = choices.indexOfFirst { it.optInt("id") == subtitle } + 1
-            controls.pick("字幕", listOf("关闭字幕") + choices.map { it.getString("label") }, selected) {
+            controls.pick("字幕", listOf("关闭字幕") + choices.map { it.getString("label") } + "文本字幕设置", selected) {
+                if (it > choices.size) {
+                    controls.subtitle.style.edit(activity) { controls.subtitle.refreshStyle() }
+                    return@pick
+                }
                 val wasBurn = burn
                 subtitle = choices.getOrNull(it - 1)?.getInt("id")
                 explicitSubtitle = true

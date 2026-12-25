@@ -1,3 +1,4 @@
+import { skipFields } from './skip';
 import { api } from '../lib/api';
 import type { SeriesDetail } from '../lib/types';
 import type { PlaybackEngine } from './engine';
@@ -15,7 +16,7 @@ async function pick(engine: PlaybackEngine) {
     close.style.cssText =
       'float:right;color:white;background:transparent;border:none;cursor:pointer;padding:8px';
     close.onclick = () => dialog.close();
-    dialog.append(close);
+    dialog.append(close, skipFields(item.series_id!));
     dialog.onclose = () => dialog.remove();
     dialog.onkeydown = (event) => event.stopPropagation();
     dialog.onclick = (event) => event.stopPropagation();

@@ -45,10 +45,12 @@ internal class PlaybackScreen(
     private var chrome: PlaybackChrome? = null
     private lateinit var caption: TextView
     private val captions = PlaybackCaptions(activity, api)
+    private val skips = SkipTimes(activity, api)
     private val tick = object : Runnable {
         override fun run() {
             val current = player ?: return
             val position = position()
+            if (current.isPlaying) skips.apply(info, position, duration, ::seek)
             caption.updateText(captions.at(id, options.subtitle, info, position))
             chrome?.tick(position, duration)
             if (current.isPlaying && progress.due()) save()
@@ -75,7 +77,6 @@ internal class PlaybackScreen(
             if (load == revision) prepare(result, start)
         }
     }
-
     private fun prepare(stream: NativeStream, requested: Long?) {
         val result = stream.info
         options.loaded(result, stream.skippedBitmap)
@@ -161,7 +162,6 @@ internal class PlaybackScreen(
         current.play()
         handler.post(tick)
     }
-
     private fun render(): Unit = with(activity) {
         generation++
         back = ::backFromPlayer
@@ -200,7 +200,6 @@ internal class PlaybackScreen(
         }
         if (seriesHost == null) setContentView(root)
     }
-
     private fun adjacentVideo(direction: Int) =
         if (player == null) null else videos.neighbor(id, direction)
 

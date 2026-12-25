@@ -1,3 +1,4 @@
+import { autoSkip } from './skip';
 import type { PlaybackEngine } from './engine';
 import { clearSubtitles, refreshSubtitle } from './subtitles';
 import { syncAutoResolution } from './option-menu';
@@ -5,6 +6,7 @@ import { syncAutoResolution } from './option-menu';
 export function bindEvents(engine: PlaybackEngine) {
   const { video, art, callbacks } = engine;
   let touch = false;
+  const skip = autoSkip(engine);
   art.events.proxy(engine.root, 'pointerdown', (event) => {
     touch = (event as PointerEvent).pointerType !== 'mouse';
   });
@@ -21,6 +23,7 @@ export function bindEvents(engine: PlaybackEngine) {
   bind('timeupdate', () => {
     if (engine.ready && !engine.loading) engine.savedPosition = engine.position();
     refreshSubtitle(engine);
+    skip();
   });
   bind('playing', () => {
     clearTimeout(engine.pauseTimer);

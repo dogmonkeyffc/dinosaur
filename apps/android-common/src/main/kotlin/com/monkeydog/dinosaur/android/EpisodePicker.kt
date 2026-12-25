@@ -36,6 +36,7 @@ internal fun Activity.pickEpisode(api: Api, item: JSONObject, choose: (Long) -> 
                     episodes.map { it.second })
             }
             val dialog = AlertDialog.Builder(this).setTitle(item.optString("series_title"))
+                .setNeutralButton("跳过片头片尾") { _, _ -> SkipTimes(this, api).edit(series) }
                 .setView(grid).create()
             grid.setOnItemClickListener { _, _, index, _ ->
                 dialog.dismiss()

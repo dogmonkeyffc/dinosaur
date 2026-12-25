@@ -1,5 +1,4 @@
 package com.monkeydog.dinosaur.tv
-import com.monkeydog.dinosaur.android.pickEpisode
 
 import com.monkeydog.dinosaur.android.*
 
@@ -44,10 +43,12 @@ internal class TvPlayback(
     }, { media?.setPlaybackSpeed(it) })
     internal var info = JSONObject()
     private val progress = TvProgress(activity, api)
+    private val skips = SkipTimes(activity, api)
     private val tick = object : Runnable {
         override fun run() {
             val player = media ?: return
             val time = position()
+            if (player.isPlaying) skips.apply(info, time, duration, ::seekTo)
             if (duration <= 0 && player.duration > 0) duration = offset + player.duration
             controls.update(time, duration, offset + player.bufferedPosition, player.videoSize.height,
                 player.playbackState == Player.STATE_BUFFERING)
@@ -72,7 +73,6 @@ internal class TvPlayback(
         if (cast != null) options.remote(cast)
         open(mediaId, cast?.optLong("position"))
     }
-
     private fun open(mediaId: Long, start: Long? = null, advance: Boolean = false,
                      autoplay: Boolean = advance || (media?.playWhenReady ?: true)) {
         val request = ++revision
@@ -100,7 +100,6 @@ internal class TvPlayback(
             }
         }
     }
-
     private fun prepare(stream: NativeStream, requested: Long?, autoplay: Boolean) {
         val result = stream.info
         if (stream.skippedBitmap) activity.message("当前音轨需转换，已关闭图片字幕，可在字幕菜单重新开启")
@@ -197,7 +196,6 @@ internal class TvPlayback(
     }
 
     internal fun position() = offset + (media?.currentPosition ?: 0)
-
     private fun save(completed: Boolean = false) {
         if (media == null || (ended && !completed)) return
         progress.save(id, position(), sourceDuration, completed)

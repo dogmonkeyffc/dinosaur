@@ -13,6 +13,7 @@ internal fun TvActivity.dashboardRows(
         "继续观看" to "/api/playback/continue?type=all",
         "追剧中心" to "/api/me/following",
         "我的收藏" to "/api/me/favorites",
+        "猜你喜欢" to "/api/me/recommendations",
         "电影" to "/api/media?page_size=6",
         "剧集" to "/api/series?page_size=6",
     )
@@ -29,7 +30,7 @@ internal fun TvActivity.dashboardRows(
                 when {
                     it.optString("type") == "video" -> videos.play(page, it)
                     index == 0 -> details.play(id)
-                    index == 4 || it.optString("type") == "tv" -> details.series(id)
+                    path.startsWith("/api/series") || it.optString("type") == "tv" -> details.series(id)
                     else -> details.movie(id)
                 }
             }

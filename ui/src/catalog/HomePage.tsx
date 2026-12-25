@@ -127,6 +127,7 @@ export function HomePage() {
       )}
       <SavedShelf list="following" title="追剧中心" />
       <SavedShelf />
+      <SavedShelf list="recommendations" title="猜你喜欢" />
       <Shelf title="电影" path="/movies" items={movies.data?.items || []} />
       <Shelf title="剧集" path="/series" items={series.data?.items || []} />
       <Shelf title="普通视频" path="/videos" items={videos.data?.items || []} />

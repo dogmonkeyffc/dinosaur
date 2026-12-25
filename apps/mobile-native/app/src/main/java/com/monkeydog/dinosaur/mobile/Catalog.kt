@@ -200,6 +200,12 @@ internal class Catalog(private val activity: MainActivity) {
                         if (item.optString("type") == "video") playVideo(item, client)
                         else play(item.getLong("id"), { showChrome() }, landscape = true)
                     })
+                    val picks = column()
+                    body.addView(picks)
+                    feed.suggestions(picks, client, result.libraries) { item ->
+                        savedScroll = chrome.scroller.scrollY
+                        details.open(item, item.getString("type")) { showChrome() }
+                    }
                     body.addView(tabs)
                     body.addView(column().apply {
                         setPadding(0, ui(22), 0, 0)

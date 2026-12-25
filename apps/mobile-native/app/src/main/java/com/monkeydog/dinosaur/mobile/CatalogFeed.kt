@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import com.monkeydog.dinosaur.android.Api
+import com.monkeydog.dinosaur.android.rows
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -47,6 +48,18 @@ internal class CatalogFeed(private val activity: MainActivity, private val artwo
     ) = with(activity) {
         if (items.isNotEmpty()) body.addWithGap(shelf(title, items.take(10), api, open = open), ui(28))
         if (items.size > 10) body.addWithGap(shelf("更多内容", items.drop(10), api, open = open), ui(28))
+    }
+
+    fun suggestions(body: LinearLayout, api: Api, libraries: List<JSONObject>, open: (JSONObject) -> Unit) {
+        val visible = libraries.map { it.getLong("id") }.toSet()
+        activity.task({
+            api.request("/api/me/recommendations").rows("items").filter { it.optLong("library_id") in visible }
+        }, {}) { items ->
+            if (items.isNotEmpty() && body.isAttachedToWindow) {
+                body.addView(shelf("猜你喜欢", items, api, open = open))
+                body.setPadding(0, 0, 0, activity.ui(22))
+            }
+        }
     }
 
     private fun shelf(

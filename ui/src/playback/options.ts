@@ -1,3 +1,4 @@
+import { diagnosticControl } from './diagnostics';
 import { editStyle } from './textStyle';
 import { episodeControls } from './episodes';
 import { potControls } from './PotPlayer';
@@ -32,6 +33,7 @@ export function settingsControls(engine: PlaybackEngine) {
   return [
     ...potControls(engine),
     ...episodeControls(engine),
+    diagnosticControl(engine),
     control(
       engine,
       'audio',

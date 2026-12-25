@@ -53,6 +53,16 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
             scroller.scrollTo(0, 0)
             refresh(page, listings)
         }
+        fun dashboard() {
+            val request = ++revision
+            library = 0L
+            title.text = "首页"
+            buttons.forEach { (id, button) -> button.isSelected = id == 0L }
+            scroller.scrollTo(0, 0)
+            listings.removeAllViews()
+            page.resume = { if (library == 0L) dashboard() }
+            dashboardRows(page, listings, api, details, videos) { request == revision }
+        }
         fun load() {
             val request = ++revision
             task(page, { api.request("/api/libraries").rows("libraries") }, {
@@ -61,6 +71,9 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
                 if (request != revision) return@task
                 links.removeAllViews()
                 buttons.clear()
+                val homeButton = control("首页") { dashboard() }
+                buttons[0L] = homeButton
+                links.addControl(homeButton)
                 items.forEach { item ->
                     val id = item.getLong("id")
                     val button = control(item.getString("name")) { choose(item) }.apply {
@@ -70,12 +83,11 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
                     buttons[id] = button
                     links.addControl(button)
                 }
-                val item = items.find { it.getLong("id") == library } ?: items.firstOrNull()
+                val item = items.find { it.getLong("id") == library }
                 if (item == null) {
-                    library = 0
-                    listings.removeAllViews()
-                    title.text = "暂无可访问的媒体库"
-                    page.resume = {}
+                    dashboard()
+                    page.focus = homeButton
+                    homeButton.requestFocus()
                 } else {
                     choose(item)
                     page.focus = buttons[library]
@@ -86,7 +98,7 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
         body.addView(row().apply {
             addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             addControl(control("搜索") {
-                if (library > 0) input("在当前媒体库中搜索", query) {
+                if (library == 0L) message("请先选择媒体库") else input("在当前媒体库中搜索", query) {
                     query = it.trim()
                     pageNumber = 1
                     refresh(page, listings)

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { SavedShelf } from './Saved';
 import { Button, LinearProgress, Paper } from '@mui/material';
 import { useEffect } from 'react';
@@ -27,9 +28,17 @@ function Shelf({ title, path, items }: { title: string; path: string; items: (Mo
   );
 }
 
+type Recent = Movie & { series_poster_url?: string; episode_number?: number };
+function displayTitle(item: Recent) {
+  return item.series_title
+    ? `${item.series_title} · 第 ${item.season_number} 季第 ${item.episode_number} 集`
+    : item.title;
+}
+
 export function HomePage() {
   const { user } = useAuth();
   const libraries = useLibraries();
+  const recent = useResource<{ items: Recent[] }>('/api/playback/continue?type=all');
   const movies = useResource<Page<Movie>>('/api/media?page_size=6');
   const series = useResource<Page<Series>>('/api/series?page_size=6');
   const videos = useResource<Page<Movie>>('/api/media?type=video&page_size=6');
@@ -37,13 +46,14 @@ export function HomePage() {
     .map((item) => `${item.id}:${item.media_count}:${item.scan?.status}`)
     .join(',');
   useEffect(() => {
+    recent.reload();
     movies.reload();
     series.reload();
     videos.reload();
-  }, [scanSignature, movies.reload, series.reload, videos.reload]);
-  const featured = movies.data?.items.find((item) => item.position > 0 && !item.watched);
+  }, [scanSignature, recent.reload, movies.reload, series.reload, videos.reload]);
+  const [featured, ...others] = recent.data?.items || [];
   const loading = movies.loading || series.loading || videos.loading || libraries.loading;
-  const error = movies.error || series.error || videos.error || libraries.error;
+  const error = recent.error || movies.error || series.error || videos.error || libraries.error;
   const hasMedia = Boolean(movies.data?.total || series.data?.total || videos.data?.total);
   return (
     <section className="home-page">
@@ -52,6 +62,7 @@ export function HomePage() {
       {error && (
         <Button
           onClick={() => {
+            recent.reload();
             movies.reload();
             series.reload();
             libraries.reload();
@@ -62,11 +73,11 @@ export function HomePage() {
       )}
       {loading && !hasMedia && <Loading />}
       {featured && (
-        <Paper component="section" className="resume-reel" aria-label="继续观看电影">
+        <Paper component="section" className="resume-reel" aria-label="继续观看">
           <div className="resume-copy">
-            <h2>{featured.title}</h2>
+            <h2>{displayTitle(featured)}</h2>
             <p>
-              已观看 {clock(featured.position)}
+              {featured.position ? '已观看 ' + clock(featured.position) : '下一集'}
               {featured.duration > 0 ? ` / ${clock(featured.duration)}` : ''}
             </p>
             {featured.duration > 0 && (
@@ -76,12 +87,43 @@ export function HomePage() {
                 aria-label="观看进度"
               />
             )}
-            <ButtonLink to={`/watch/${featured.id}`} state={{ kind: 'movie', from: '/' }} variant="contained">
+            <ButtonLink
+              to={`/watch/${featured.id}`}
+              state={{ kind: featured.series_id ? 'tv' : featured.type, from: '/' }}
+              variant="contained"
+            >
               继续播放
             </ButtonLink>
           </div>
-          <Poster url={featured.poster_url} title={featured.title} className="resume-poster" />
+          <Poster
+            url={featured.series_poster_url || featured.poster_url}
+            title={displayTitle(featured)}
+            className="resume-poster"
+          />
         </Paper>
+      )}
+      {others.length > 0 && (
+        <section className="home-shelf">
+          <h2>继续观看</h2>
+          <div className="movie-grid">
+            {others.slice(0, 6).map((item) => (
+              <Link
+                key={item.id}
+                to={`/watch/${item.id}`}
+                state={{ kind: item.series_id ? 'tv' : item.type, from: '/' }}
+                style={{ color: 'inherit', textDecoration: 'none' }}
+              >
+                <Poster
+                  url={item.series_poster_url || item.poster_url}
+                  title={displayTitle(item)}
+                  className="movie-poster"
+                />
+                <strong>{displayTitle(item)}</strong>
+                <div>{item.position ? clock(item.position) : '下一集'}</div>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
       <SavedShelf list="following" title="追剧中心" />
       <SavedShelf />

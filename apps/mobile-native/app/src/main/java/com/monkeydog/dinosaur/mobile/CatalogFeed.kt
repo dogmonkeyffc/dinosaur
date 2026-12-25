@@ -22,7 +22,21 @@ internal class CatalogFeed(private val activity: MainActivity, private val artwo
                 put("poster_url", item.optString("series_poster_url"))
             }
         }
-        return shelf("继续观看", cards, api, titleLines = 2, open = play).apply {
+        return with(activity) {
+            column().apply {
+                val first = cards.first()
+                val episode = first.optInt("episode_number")
+                val number = if (episode > 0) " · 第 ${episode} 集" else ""
+                val action = if (first.optDouble("position", 0.0) > 0) "继续播放" else "接着看"
+                val hero = JSONObject(first.toString()).apply {
+                    put("title", "$action · ${first.getString("title")}$number")
+                }
+                addView(feature(hero, api) { play(first) }, LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins(ui(24), 0, ui(24), 0)
+                })
+                if (cards.size > 1) addWithGap(shelf("继续观看", cards.drop(1), api, 2, play), ui(20))
+            }
+        }.apply {
             setPadding(0, activity.ui(16), 0, activity.ui(18))
         }
     }
@@ -32,11 +46,6 @@ internal class CatalogFeed(private val activity: MainActivity, private val artwo
         open: (JSONObject) -> Unit,
     ) = with(activity) {
         if (items.isNotEmpty()) body.addWithGap(shelf(title, items.take(10), api, open = open), ui(28))
-        items.firstOrNull { it.optString("poster_url").let { url -> url.isNotBlank() && url != "null" } }?.let { item ->
-            body.addView(feature(item, api, open), LinearLayout.LayoutParams(-1, -2).apply {
-                setMargins(ui(24), ui(28), ui(24), 0)
-            })
-        }
         if (items.size > 10) body.addWithGap(shelf("更多内容", items.drop(10), api, open = open), ui(28))
     }
 

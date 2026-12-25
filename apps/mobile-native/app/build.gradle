@@ -11,8 +11,8 @@ android {
         applicationId 'com.monkeydog.dinosaur.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 39
-        versionName '1.0.27'
+        versionCode 40
+        versionName '1.0.28'
     }
     signingConfigs {
         preview {

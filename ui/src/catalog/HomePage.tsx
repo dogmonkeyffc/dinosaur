@@ -1,3 +1,4 @@
+import { SavedShelf } from './Saved';
 import { Button, LinearProgress, Paper } from '@mui/material';
 import { useEffect } from 'react';
 import { useAuth } from '../auth/AuthProvider';
@@ -82,6 +83,7 @@ export function HomePage() {
           <Poster url={featured.poster_url} title={featured.title} className="resume-poster" />
         </Paper>
       )}
+      <SavedShelf />
       <Shelf title="电影" path="/movies" items={movies.data?.items || []} />
       <Shelf title="剧集" path="/series" items={series.data?.items || []} />
       <Shelf title="普通视频" path="/videos" items={videos.data?.items || []} />

@@ -1,3 +1,4 @@
+import { SaveButton } from './Saved';
 import { Button, Paper } from '@mui/material';
 import { ButtonLink } from '../components/ButtonLink';
 import { SeriesSeasons } from './SeriesSeasons';
@@ -39,6 +40,7 @@ export function MovieDetailPage() {
               {duration(item.duration)} · {resolution(item)}
             </p>
             <PlayActions item={item} reload={reload} />
+            <SaveButton kind={item.type} id={item.id} />
             {item.type !== 'video' && (
               <MetadataEditor
                 key={item.id}
@@ -87,6 +89,7 @@ export function SeriesDetailPage() {
               {item.year || '年份未知'} · {item.season_count} 季 · {item.episode_count} 个文件 · 已看{' '}
               {item.watched_count}
             </p>
+            <SaveButton kind="tv" id={item.id} />
             {data.resume && (
               <div className="movie-play-actions">
                 <ButtonLink

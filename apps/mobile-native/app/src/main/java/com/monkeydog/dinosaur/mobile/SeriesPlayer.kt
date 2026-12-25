@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.mobile
 
+import com.monkeydog.dinosaur.android.bindSaved
 import android.graphics.Rect
 import android.text.TextUtils
 import android.view.View
@@ -54,12 +55,16 @@ internal class SeriesPlayer(
             addView(details, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         details.setPadding(a.ui(16), 0, a.ui(16), 0)
-        details.addView(a.phoneText(title.trimEnd('：', ':'), 21, bold = true).apply {
+        val heading = a.phoneRow()
+        details.addView(heading)
+        heading.addView(a.phoneText(title.trimEnd('：', ':'), 21, bold = true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = android.view.Gravity.CENTER_VERTICAL
             minimumHeight = a.ui(54)
-        })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val seriesId = data.getJSONObject("series").getLong("id")
+        heading.addView(a.phoneAction("收藏", {}).apply { bindSaved(a.api, "tv", seriesId) })
         val overview = data.optJSONObject("series")?.optJSONObject("metadata")?.optString("overview").orEmpty()
         if (overview.isNotBlank()) description(overview)
         details.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))

@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.mobile
 
+import com.monkeydog.dinosaur.android.bindSaved
 import android.content.res.ColorStateList
 import android.text.TextUtils
 import android.view.Gravity
@@ -46,6 +47,7 @@ internal class MediaDetails(
                     addView(phoneText(item.getString("title"), 31, bold = true))
                     if (facts.isNotBlank()) addWithGap(phoneText(facts, 16, PHONE_MUTED), dp(8))
                     addWithGap(primary(if (resume) "继续观看" else "播放") { play(id) { movie(id, back) } }, dp(12), -2)
+                    addWithGap(phoneAction("收藏", {}).apply { bindSaved(client, item.optString("type", "movie"), id) }, ui(8), -2)
                     addWithGap(primary("在电视播放") {
                         remote.pick(id, if (resume) (position * 1000).toLong() else 0L)
                     }, dp(8), -2)

@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.tv
 
+import com.monkeydog.dinosaur.android.bindSaved
 import android.widget.LinearLayout
 import com.monkeydog.dinosaur.android.Api
 import com.monkeydog.dinosaur.android.playback
@@ -17,6 +18,7 @@ internal class TvDetails(private val activity: TvActivity, private val api: Api)
         val label = if (item.optDouble("position", 0.0) > 0 && !item.optBoolean("watched")) "继续观看" else "播放"
         val play = activity.control(label) { play(id) }
         content.addControl(play)
+        content.addControl(activity.control("收藏") {}.apply { bindSaved(api, item.optString("type", "movie"), id) })
         play.requestFocus()
         page.resume = {
             activity.task(page, { api.playback(id) }, {}) {
@@ -43,7 +45,7 @@ internal class TvDetails(private val activity: TvActivity, private val api: Api)
             if (start == null) status.text = "暂无可播放分集"
             else {
                 root.removeAllViews()
-                val series = TvSeriesPlayer(activity, root, it)
+                val series = TvSeriesPlayer(activity, root, it, api)
                 TvPlayback(activity, api, series = series).show(start, existing = page)
             }
         }

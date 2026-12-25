@@ -94,6 +94,9 @@ internal class Catalog(private val activity: MainActivity) {
                 true
             }
             chrome.header.addView(heading)
+            chrome.header.addView(phoneRow().apply {
+                addView(phoneAction("我的收藏", { savedPage(client, details, "favorites", "我的收藏") { showChrome() } }, 15, PHONE_ACCENT, 0))
+            })
             chrome.header.addView(toolbar)
             if (searching) back = { reset(); showChrome() }
         } else {

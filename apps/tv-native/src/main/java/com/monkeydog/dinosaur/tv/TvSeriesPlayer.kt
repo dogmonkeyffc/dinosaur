@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.tv
 
+import com.monkeydog.dinosaur.android.bindSaved
 import android.app.AlertDialog
 import android.text.TextUtils
 import android.view.Gravity
@@ -21,7 +22,7 @@ internal fun firstPlayable(data: JSONObject): Long? {
 
 @androidx.media3.common.util.UnstableApi
 internal class TvSeriesPlayer(
-    private val a: TvActivity, private val root: FrameLayout, data: JSONObject,
+    private val a: TvActivity, private val root: FrameLayout, data: JSONObject, private val client: com.monkeydog.dinosaur.android.Api,
 ) {
     private val seasons = data.rows("seasons")
     private val entries = seasons.flatMap { season ->
@@ -69,6 +70,7 @@ internal class TvSeriesPlayer(
             addView(a.row().apply {
                 addControl(a.control("全屏", ::expand), true)
                 addControl(toggle, true)
+                addControl(a.control("收藏") {}.apply { bindSaved(client, "tv", item.getLong("id")) }, true)
                 if (overview.isNotBlank()) addControl(a.control("展开简介") {
                     AlertDialog.Builder(a).setTitle(title).setMessage(overview).setPositiveButton("关闭", null).show()
                 }, true)

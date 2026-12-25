@@ -95,6 +95,7 @@ internal class TvCatalog(private val activity: TvActivity, private val account: 
             addControl(control("刷新", ::load), true)
         })
         body.addView(listings)
+        nav.addControl(control("我的收藏") { savedPage(api, details, "favorites", "我的收藏") })
         nav.addControl(control("观看记录", history::show))
         nav.addControl(control("检查更新") { com.monkeydog.dinosaur.android.Updates.check(activity, api) })
         nav.addControl(control("退出 " + account.user.getString("username")) { logout(page, account) })

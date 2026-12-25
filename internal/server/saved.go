@@ -1,0 +1,48 @@
+package server
+
+import "net/http"
+
+func (s *Server) mountSaved(mux *http.ServeMux) {
+	mux.Handle("GET /api/me/favorites", s.require(false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		items, err := s.store.Saved(r.Context(), current(r).user.ID)
+		if err != nil {
+			s.internal(w, r, err)
+			return
+		}
+		for i, v := range items {
+			if v.Type == "tv" {
+				items[i].PosterURL = seriesPosterURL(v.ID, v.PosterKey)
+			} else {
+				items[i].PosterURL = mediaPosterURL(v.ID, v.PosterKey)
+			}
+		}
+		writeJSON(w, 200, map[string]any{"items": items})
+	})))
+	for _, method := range []string{"GET", "PUT"} {
+		mux.Handle(method+" /api/me/favorites/{kind}/{id}", s.require(false, http.HandlerFunc(s.favorite)))
+	}
+}
+func (s *Server) favorite(w http.ResponseWriter, r *http.Request) {
+	id, ok := libraryID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if r.Method == "PUT" {
+		if !decodeJSON(w, r, &body) {
+			return
+		}
+		if body.Enabled == nil {
+			fail(w, 400, "invalid", "missing enabled")
+			return
+		}
+	}
+	enabled, err := s.store.Favorite(r.Context(), current(r).user.ID, r.PathValue("kind"), id, body.Enabled)
+	if err != nil {
+		s.playbackError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"enabled": enabled})
+}

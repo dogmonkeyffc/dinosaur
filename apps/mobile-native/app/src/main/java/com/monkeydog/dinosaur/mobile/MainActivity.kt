@@ -195,6 +195,7 @@ class MainActivity : Activity() {
         switches.start()
         remote.start()
         updates.start()
+        account?.let { entry -> worker.execute { Offline(this, entry).sync() } }
     }
 
     override fun onStop() {

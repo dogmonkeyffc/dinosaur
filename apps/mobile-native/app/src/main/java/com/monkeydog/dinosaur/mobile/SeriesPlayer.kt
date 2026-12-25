@@ -66,6 +66,11 @@ internal class SeriesPlayer(
         val seriesId = data.getJSONObject("series").getLong("id")
         heading.addView(a.phoneAction("收藏", {}).apply { bindSaved(a.api, "tv", seriesId) })
         heading.addView(a.phoneAction("追剧", {}).apply { bindSaved(a.api, "tv", seriesId, "following", "追剧") })
+        heading.addView(a.phoneAction("下载", {
+            val item = screen.info.optJSONObject("item")
+            if (item != null && item.optLong("id") == screen.id) a.account?.let { Offline(a, it).enqueue(a, item) }
+            else a.message("请等待分集加载")
+        }))
         val overview = data.optJSONObject("series")?.optJSONObject("metadata")?.optString("overview").orEmpty()
         if (overview.isNotBlank()) description(overview)
         details.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))

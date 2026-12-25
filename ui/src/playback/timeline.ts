@@ -38,3 +38,20 @@ export function createTimelineVideo(engine: PlaybackEngine) {
   };
   return element;
 }
+
+// Reuse a buffered segment without restarting an FFmpeg process on every small seek.
+export function canSeek(engine: PlaybackEngine, target: number) {
+  if (engine.info.plan.mode === 'direct') return true;
+  const local = target - engine.offset;
+  if (local < 0 || engine.released || engine.loading) return false;
+  const ranges = buffered(engine.video);
+  for (let i = 0; i < ranges.length; i++) {
+    if (local >= ranges.start(i) && local + 0.5 < ranges.end(i)) {
+      const seekable = engine.video.seekable;
+      for (let j = 0; j < seekable.length; j++) {
+        if (local >= seekable.start(j) && local < seekable.end(j)) return true;
+      }
+    }
+  }
+  return false;
+}

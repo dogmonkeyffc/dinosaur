@@ -1,3 +1,4 @@
+import { canSeek } from './timeline';
 import { preferred } from './textStyle';
 import { changeSource, selectSubtitle, type SourceSelection } from './source';
 import { message } from '../lib/errors';
@@ -11,13 +12,8 @@ import { syncAutoResolution, syncOptions } from './option-menu';
 import { bindEvents } from './events';
 import { PlaybackMetrics } from './metrics';
 
-interface Callbacks {
-  status: (message: string) => void;
-  error: (message: string) => void;
-  notify: (message: string) => void;
-  back: () => void;
-  next: (id: number) => void;
-}
+import type { Callbacks } from './callbacks';
+
 export class PlaybackEngine {
   art: ArtInstance;
   video: HTMLVideoElement;
@@ -136,6 +132,8 @@ export class PlaybackEngine {
   }
 
   start(position: number) {
+    clearTimeout(this.seekTimer);
+    this.seekTarget = null;
     if (this.disposed) return;
     this.metrics.finish();
     clearTimeout(this.pauseTimer);
@@ -195,8 +193,9 @@ export class PlaybackEngine {
     if (!Number.isFinite(position) || this.disposed) return;
     const target = Math.max(0, Math.min(position, this.info.item.duration - 0.2));
     clearTimeout(this.seekTimer);
-    if (this.info.plan.mode === 'direct' && this.ready) {
-      this.seekDirect(target);
+    if (this.ready && canSeek(this, target)) {
+      this.seekTarget = null;
+      this.seekDirect(target - this.offset);
       this.savedPosition = target;
       return;
     }

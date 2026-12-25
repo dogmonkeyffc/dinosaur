@@ -1,3 +1,4 @@
+import { LibraryHealth } from './LibraryHealth';
 import { FormInput } from '../components/FormInput';
 import { Button, Card, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useState } from 'react';
@@ -31,6 +32,7 @@ export function LibrariesPage() {
   return (
     <section id="libraries-section">
       <Heading title="媒体库">
+        {admin && <LibraryHealth />}
         {admin && (
           <Button
             variant="contained"

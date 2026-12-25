@@ -1,3 +1,4 @@
+import { playbackRecovery } from './recovery';
 import { autoSkip } from './skip';
 import type { PlaybackEngine } from './engine';
 import { clearSubtitles, refreshSubtitle } from './subtitles';
@@ -6,6 +7,7 @@ import { syncAutoResolution } from './option-menu';
 export function bindEvents(engine: PlaybackEngine) {
   const { video, art, callbacks } = engine;
   let touch = false;
+  const retry = playbackRecovery(engine);
   const skip = autoSkip(engine);
   art.events.proxy(engine.root, 'pointerdown', (event) => {
     touch = (event as PointerEvent).pointerType !== 'mouse';
@@ -58,6 +60,7 @@ export function bindEvents(engine: PlaybackEngine) {
       engine.ready = false;
       callbacks.status('播放结束');
     } else {
+      if (retry()) return;
       engine.persist(true);
       engine.savedPosition = position;
       engine.ready = false;
@@ -67,12 +70,10 @@ export function bindEvents(engine: PlaybackEngine) {
   });
   bind('error', () => {
     if (engine.disposed || !video.getAttribute('src') || engine.sourceRequest) return;
-    if (engine.info.plan.mode === 'remux' && engine.info.item.video_codec === 'hevc') {
-      callbacks.status('正在切换到兼容转码…');
-      void engine.changeSource({ mode: 'compatible' });
-    } else {
-      callbacks.error('视频加载失败，可重试兼容模式；也请确认 FFmpeg 可用且没有超过两个兼容播放任务。');
-    }
+    const code = video.error?.code;
+    if (code === MediaError.MEDIA_ERR_ABORTED) return;
+    const decode = code === MediaError.MEDIA_ERR_DECODE || code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED;
+    if (!retry(decode)) callbacks.error('播放恢复失败，请检查网络或重试兼容模式。');
   });
   art.events.proxy(window, 'pagehide', () => engine.persist(true));
   art.events.proxy(document, 'keydown', (event) => {

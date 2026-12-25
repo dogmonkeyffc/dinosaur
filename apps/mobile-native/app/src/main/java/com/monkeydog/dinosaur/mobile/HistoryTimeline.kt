@@ -1,4 +1,5 @@
 package com.monkeydog.dinosaur.mobile
+import com.monkeydog.dinosaur.android.viewingStats
 
 import android.app.Dialog
 import android.content.Intent
@@ -79,6 +80,7 @@ internal class HistoryTimeline(private val activity: MainActivity, private val a
         phoneRow().apply {
             setPadding(ui(24), ui(18), ui(24), ui(18))
             addView(phoneText("观看记录", 28, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(phoneAction("统计", { viewingStats(api) }))
             addView(count, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = ui(18) })
             addView(avatar { settings.show() }, LinearLayout.LayoutParams(ui(44), ui(44)))
         } to count

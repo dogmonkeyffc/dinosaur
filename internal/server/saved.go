@@ -3,6 +3,7 @@ package server
 import "net/http"
 
 func (s *Server) mountSaved(mux *http.ServeMux) {
+	mux.Handle("GET /api/me/viewing-stats", s.require(false, http.HandlerFunc(s.viewingStats)))
 	mux.Handle("GET /api/me/favorites", s.require(false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		items, err := s.store.Saved(r.Context(), current(r).user.ID)
 		if err != nil {

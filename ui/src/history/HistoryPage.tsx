@@ -1,3 +1,4 @@
+import { ViewingStats } from './ViewingStats';
 import { Button } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -34,6 +35,7 @@ export function HistoryPage() {
     <section className="watch-history-page" aria-busy={loading}>
       <Heading title="观看记录">
         <div className="watch-history-actions">
+          <ViewingStats />
           <Button variant="outlined" onClick={() => setSettings(true)}>
             记录设置
           </Button>

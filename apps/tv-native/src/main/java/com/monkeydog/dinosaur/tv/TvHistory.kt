@@ -1,4 +1,5 @@
 package com.monkeydog.dinosaur.tv
+import com.monkeydog.dinosaur.android.viewingStats
 
 import android.app.AlertDialog
 import android.widget.LinearLayout
@@ -44,6 +45,7 @@ internal class TvHistory(private val activity: TvActivity, private val api: Api)
         val toolbar = row()
         val back = control("返回", ::back)
         toolbar.addControl(back, horizontal = true)
+        toolbar.addControl(control("观影统计") { viewingStats(api) }, horizontal = true)
         toolbar.addControl(control("记录观看") { settings { changed = true } }, horizontal = true)
         toolbar.addControl(control("刷新") { load(1) }, horizontal = true)
         content.addView(toolbar)

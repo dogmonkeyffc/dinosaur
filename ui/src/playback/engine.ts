@@ -96,7 +96,7 @@ export class PlaybackEngine {
                 position: 'left',
                 index: 13,
                 html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l11-8zM18 4h2v16h-2z"/></svg>',
-                tooltip: '下一集 · ' + info.next_episode.title,
+                tooltip: info.item.type === 'video' ? '下一条' : '下一集 · ' + info.next_episode.title,
                 click: () => this.next(),
               },
             ]

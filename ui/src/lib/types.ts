@@ -155,7 +155,8 @@ export interface ScrapeRecord {
 export interface PlaybackInfo {
   selected_subtitle?: number | null;
   item: Movie;
-  next_episode?: Movie;
+  next_episode?: Pick<Movie, 'id' | 'title'>;
+  video_queue?: number[] | null;
   plan: { mode: 'direct' | 'remux' | 'transcode'; audio: number; subtitle?: number; quality?: string };
   stream_url: string;
   resume_position: number;

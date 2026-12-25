@@ -44,24 +44,7 @@ func (s *Store) MediaByID(ctx context.Context, id int64) (media.Item, error) {
 }
 func (s *Store) MediaPage(ctx context.Context, filter media.Filter) (media.Page, error) {
 	result := media.Page{Items: make([]media.Item, 0), Page: filter.Page, PageSize: filter.PageSize}
-	kind := filter.Type
-	if kind == "" {
-		kind = "movie"
-	}
-	conditions := []string{"m.missing=0", "l.type=?", libraryVisible("m.library_id")}
-	args := []any{kind, libraryViewer(ctx)}
-	if filter.LibraryID > 0 {
-		conditions = append(conditions, "m.library_id=?")
-		args = append(args, filter.LibraryID)
-	}
-	if filter.Query != "" {
-		conditions = append(conditions, `(m.title LIKE ? ESCAPE '\' OR md.title LIKE ? ESCAPE '\' OR md.original_title LIKE ? ESCAPE '\' OR md.aliases LIKE ? ESCAPE '\')`)
-		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(filter.Query)
-		for range 4 {
-			args = append(args, "%"+escaped+"%")
-		}
-	}
-	where := strings.Join(conditions, " AND ")
+	where, args := mediaConditions(ctx, filter)
 	// A read transaction keeps totals and page contents consistent during scanning.
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -72,9 +55,7 @@ func (s *Store) MediaPage(ctx context.Context, filter media.Filter) (media.Page,
 		return result, err
 	}
 	queryArgs := append(append([]any{}, args...), filter.ViewerID, filter.PageSize, (filter.Page-1)*filter.PageSize)
-	rows, err := tx.QueryContext(ctx, `SELECT `+mediaColumns+mediaFrom+` WHERE `+where+` ORDER BY
- (SELECT p.updated_at FROM visible_playback_progress p WHERE p.media_id=m.id AND p.user_id=? AND (p.position>0 OR p.watched=1)) DESC,
- `+displayTitle+` COLLATE NOCASE,m.id LIMIT ? OFFSET ?`, queryArgs...)
+	rows, err := tx.QueryContext(ctx, `SELECT `+mediaColumns+mediaFrom+` WHERE `+where+catalogOrder+` LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
 		return result, err
 	}
@@ -94,4 +75,52 @@ func (s *Store) MediaPage(ctx context.Context, filter media.Filter) (media.Page,
 		return result, rowsErr
 	}
 	return result, tx.Commit()
+}
+
+const catalogOrder = ` ORDER BY
+ (SELECT p.updated_at FROM visible_playback_progress p WHERE p.media_id=m.id AND p.user_id=? AND (p.position>0 OR p.watched=1)) DESC,
+ ` + displayTitle + ` COLLATE NOCASE,m.id`
+
+func mediaConditions(ctx context.Context, filter media.Filter) (string, []any) {
+	kind := filter.Type
+	if kind == "" {
+		kind = "movie"
+	}
+	conditions := []string{"m.missing=0", "l.type=?", libraryVisible("m.library_id")}
+	args := []any{kind, libraryViewer(ctx)}
+	if filter.LibraryID > 0 {
+		conditions = append(conditions, "m.library_id=?")
+		args = append(args, filter.LibraryID)
+	}
+	if filter.Query != "" {
+		conditions = append(conditions, `(m.title LIKE ? ESCAPE '\' OR md.title LIKE ? ESCAPE '\' OR md.original_title LIKE ? ESCAPE '\' OR md.aliases LIKE ? ESCAPE '\')`)
+		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(filter.Query)
+		for range 4 {
+			args = append(args, "%"+escaped+"%")
+		}
+	}
+	where := strings.Join(conditions, " AND ")
+	return where, args
+}
+
+// VideoQueue snapshots the original catalog order before progress updates move watched files.
+func (s *Store) VideoQueue(ctx context.Context, filter media.Filter, start int64) ([]int64, error) {
+	filter.Type = "video"
+	where, args := mediaConditions(ctx, filter)
+	rows, err := s.DB.QueryContext(ctx, "SELECT m.id"+mediaFrom+" WHERE "+where+catalogOrder, append(args, filter.ViewerID)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if id == start || len(ids) > 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
 }

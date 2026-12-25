@@ -1,5 +1,5 @@
 import { Button } from '@mui/material';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorMessage, Icon, Loading } from '../components/common';
 import { useToast } from '../components/Toast';
@@ -14,15 +14,26 @@ export function PlayerPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { from, backState } = useLocation().state || {};
+  const { from, backState, videoQueue } = useLocation().state || {};
   const notify = useToast();
   const root = useRef<HTMLDivElement>(null);
   const engine = useRef<PlaybackEngine | null>(null);
   const [status, setStatus] = useState('正在准备…');
   const [error, setError] = useState('');
   const query = new URLSearchParams({ subtitle: 'auto', hevc: browserHEVC() });
+  if (!videoQueue) {
+    query.set('queue', '1');
+    const search = new URLSearchParams(backState?.from?.split('?')[1]).get('q');
+    if (search) query.set('q', search);
+  }
   const resource = useResource<PlaybackInfo>(`/api/playback/${id}?${query}`);
-  const info = resource.data;
+  const queue: number[] | undefined = videoQueue ?? resource.data?.video_queue;
+  const info = useMemo(() => {
+    const data = resource.data;
+    if (data?.item.id !== Number(id)) return undefined;
+    if (data.item.type !== 'video' || !queue || queue[0] !== data.item.id || queue.length < 2) return data;
+    return { ...data, next_episode: { id: queue[1], title: '' } };
+  }, [id, resource.data, queue]);
   useActiveLibrary(info?.item.library_id);
   const beginning = params.get('beginning') === '1';
   const goBack = useCallback(() => {
@@ -47,7 +58,15 @@ export function PlayerPage() {
           notify,
           back: goBack,
           next: (next) =>
-            navigate(`/watch/${next}?beginning=1`, { replace: true, state: { kind: 'tv', from, backState } }),
+            navigate(`/watch/${next}?beginning=1`, {
+              replace: true,
+              state: {
+                kind: info.item.type === 'video' ? 'video' : 'tv',
+                from,
+                backState,
+                videoQueue: queue?.slice(1),
+              },
+            }),
         },
         beginning,
       );
@@ -59,7 +78,7 @@ export function PlayerPage() {
     } catch (reason) {
       setError(message(reason));
     }
-  }, [info, beginning, backState, from, goBack, navigate, notify]);
+  }, [info, queue, beginning, backState, from, goBack, navigate, notify]);
   return (
     <section id="player-section" className="player-page" aria-label="媒体播放器">
       <div className="player-stage">

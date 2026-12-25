@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"dinosaur/internal/media"
@@ -45,9 +46,20 @@ func (s *Server) playbackInfo(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
+	var queue []int64
+	if source.Item.Type == "video" && r.URL.Query().Get("queue") == "1" {
+		queue, err = s.store.VideoQueue(r.Context(), media.Filter{
+			LibraryID: source.Item.LibraryID, ViewerID: current(r).user.ID, Query: strings.TrimSpace(r.URL.Query().Get("q")),
+		}, source.Item.ID)
+		if err != nil {
+			s.internal(w, r, err)
+			return
+		}
+	}
 	setPosterURL(&source.Item)
 	writeJSON(w, 200, map[string]any{
-		"item": source.Item, "next_episode": next, "plan": plan, "stream_url": streamURL(source.Item.ID, plan, r.URL.Query().Get("mode") == "compatible"),
+		"video_queue": queue,
+		"item":        source.Item, "next_episode": next, "plan": plan, "stream_url": streamURL(source.Item.ID, plan, r.URL.Query().Get("mode") == "compatible"),
 		"progress": progress, "resume_position": progress.ResumePosition(), "audio_tracks": audio,
 		"subtitles": subtitles, "selected_subtitle": selected,
 	})

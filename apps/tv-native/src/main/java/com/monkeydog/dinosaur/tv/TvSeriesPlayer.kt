@@ -71,6 +71,7 @@ internal class TvSeriesPlayer(
                 addControl(a.control("全屏", ::expand), true)
                 addControl(toggle, true)
                 addControl(a.control("收藏") {}.apply { bindSaved(client, "tv", item.getLong("id")) }, true)
+                addControl(a.control("追剧") {}.apply { bindSaved(client, "tv", item.getLong("id"), "following", "追剧") }, true)
                 if (overview.isNotBlank()) addControl(a.control("展开简介") {
                     AlertDialog.Builder(a).setTitle(title).setMessage(overview).setPositiveButton("关闭", null).show()
                 }, true)

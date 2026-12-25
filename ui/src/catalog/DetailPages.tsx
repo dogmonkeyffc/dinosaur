@@ -90,6 +90,7 @@ export function SeriesDetailPage() {
               {item.watched_count}
             </p>
             <SaveButton kind="tv" id={item.id} />
+            <SaveButton kind="tv" id={item.id} list="following" label="追剧" />
             {data.resume && (
               <div className="movie-play-actions">
                 <ButtonLink

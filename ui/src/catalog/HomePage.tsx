@@ -83,6 +83,7 @@ export function HomePage() {
           <Poster url={featured.poster_url} title={featured.title} className="resume-poster" />
         </Paper>
       )}
+      <SavedShelf list="following" title="追剧中心" />
       <SavedShelf />
       <Shelf title="电影" path="/movies" items={movies.data?.items || []} />
       <Shelf title="剧集" path="/series" items={series.data?.items || []} />

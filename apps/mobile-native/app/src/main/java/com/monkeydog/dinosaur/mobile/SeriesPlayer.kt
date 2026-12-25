@@ -65,6 +65,7 @@ internal class SeriesPlayer(
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val seriesId = data.getJSONObject("series").getLong("id")
         heading.addView(a.phoneAction("收藏", {}).apply { bindSaved(a.api, "tv", seriesId) })
+        heading.addView(a.phoneAction("追剧", {}).apply { bindSaved(a.api, "tv", seriesId, "following", "追剧") })
         val overview = data.optJSONObject("series")?.optJSONObject("metadata")?.optString("overview").orEmpty()
         if (overview.isNotBlank()) description(overview)
         details.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))

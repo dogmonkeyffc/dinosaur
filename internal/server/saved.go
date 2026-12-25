@@ -18,7 +18,23 @@ func (s *Server) mountSaved(mux *http.ServeMux) {
 		}
 		writeJSON(w, 200, map[string]any{"items": items})
 	})))
+	mux.Handle("GET /api/me/following", s.require(false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		items, err := s.store.Following(r.Context(), current(r).user.ID)
+		if err != nil {
+			s.internal(w, r, err)
+			return
+		}
+		for i, v := range items {
+			items[i].PosterURL = seriesPosterURL(v.ID, v.PosterKey)
+		}
+		writeJSON(w, 200, map[string]any{"items": items})
+	})))
 	for _, method := range []string{"GET", "PUT"} {
+		mux.Handle(method+" /api/me/following/tv/{id}", s.require(false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.SetPathValue("kind", "tv")
+			r.SetPathValue("follow", "yes")
+			s.favorite(w, r)
+		})))
 		mux.Handle(method+" /api/me/favorites/{kind}/{id}", s.require(false, http.HandlerFunc(s.favorite)))
 	}
 }
@@ -39,7 +55,7 @@ func (s *Server) favorite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	enabled, err := s.store.Favorite(r.Context(), current(r).user.ID, r.PathValue("kind"), id, body.Enabled)
+	enabled, err := s.store.Favorite(r.Context(), current(r).user.ID, r.PathValue("kind"), id, r.PathValue("follow") == "yes", body.Enabled)
 	if err != nil {
 		s.playbackError(w, err)
 		return

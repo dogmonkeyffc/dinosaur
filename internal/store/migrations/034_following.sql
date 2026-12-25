@@ -1,0 +1,7 @@
+CREATE TABLE following (
+ id INTEGER PRIMARY KEY,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ series_id INTEGER NOT NULL REFERENCES tv_series(id) ON DELETE CASCADE,
+ baseline INTEGER NOT NULL,
+ UNIQUE(user_id,series_id)
+);

@@ -1,5 +1,6 @@
 package com.monkeydog.dinosaur.tv
 
+import com.monkeydog.dinosaur.android.followLabel
 import com.monkeydog.dinosaur.android.Api
 import com.monkeydog.dinosaur.android.rows
 
@@ -13,6 +14,9 @@ internal fun TvActivity.savedPage(api: Api, details: TvDetails, list: String, ti
             if (items.isEmpty()) body.addView(label("暂无内容"))
             val cards = tvGrid(body, items, api) {
                 if (it.optString("type") == "tv") details.series(it.getLong("id")) else details.movie(it.getLong("id"))
+            }
+            if (list == "following") cards.forEach { (item, card) ->
+                card.addView(label(item.followLabel(), 13f, accent))
             }
             cards.values.firstOrNull()?.requestFocus()
         }

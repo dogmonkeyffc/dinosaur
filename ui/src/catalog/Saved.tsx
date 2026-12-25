@@ -49,7 +49,15 @@ export function SaveButton({
   );
 }
 
-type Entry = { id: number; type: string; title: string; poster_url: string };
+type Entry = {
+  unseen?: number;
+  fresh?: number;
+  resume?: { season_number: number; episode_number: number };
+  id: number;
+  type: string;
+  title: string;
+  poster_url: string;
+};
 export function SavedShelf({ list = 'favorites', title = '我的收藏' }: { list?: string; title?: string }) {
   const { data, error } = useResource<{ items: Entry[] }>(`/api/me/${list}`);
   const [all, setAll] = useState(false);
@@ -70,6 +78,14 @@ export function SavedShelf({ list = 'favorites', title = '我的收藏' }: { lis
           >
             <Poster title={item.title} url={item.poster_url} className="movie-poster" />
             <strong>{item.title}</strong>
+            {list === 'following' && (
+              <div>
+                {item.resume
+                  ? `第 ${item.resume.season_number} 季第 ${item.resume.episode_number} 集 · 未看 ${item.unseen} 集`
+                  : '已看完'}
+                {item.fresh ? ` · 新增 ${item.fresh} 集` : ''}
+              </div>
+            )}
           </Link>
         ))}
       </div>

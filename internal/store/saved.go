@@ -39,7 +39,7 @@ func (s *Store) Saved(ctx context.Context, user int64) ([]SavedItem, error) {
 	return items, rows.Err()
 }
 
-func (s *Store) Favorite(ctx context.Context, user int64, kind string, id int64, set *bool) (bool, error) {
+func (s *Store) Favorite(ctx context.Context, user int64, kind string, id int64, following bool, set *bool) (bool, error) {
 	column := "media_id"
 	if kind == "tv" {
 		if _, err := s.SeriesByID(ctx, id); err != nil {
@@ -55,15 +55,25 @@ func (s *Store) Favorite(ctx context.Context, user int64, kind string, id int64,
 			return false, sql.ErrNoRows
 		}
 	}
+	table := "favorites"
+	if following {
+		if kind != "tv" {
+			return false, sql.ErrNoRows
+		}
+		table = "following"
+	}
 	where := " WHERE user_id=? AND " + column + "=?"
 	if set == nil {
 		var exists bool
-		err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM favorites"+where+")", user, id).Scan(&exists)
+		err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+table+where+")", user, id).Scan(&exists)
 		return exists, err
 	}
-	q := "DELETE FROM favorites" + where
+	q := "DELETE FROM " + table + where
 	if *set {
 		q = "INSERT INTO favorites(user_id," + column + ") VALUES(?,?) ON CONFLICT DO NOTHING"
+	}
+	if following && *set {
+		q = "INSERT INTO following(user_id,series_id,baseline) VALUES(?,?,(SELECT coalesce(max(id),0) FROM media_items)) ON CONFLICT DO NOTHING"
 	}
 	_, err := s.DB.ExecContext(ctx, q, user, id)
 	return *set, err

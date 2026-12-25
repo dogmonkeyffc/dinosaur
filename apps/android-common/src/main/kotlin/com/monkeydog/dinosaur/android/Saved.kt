@@ -35,3 +35,11 @@ internal fun TextView.bindSaved(api: Api, kind: String, id: Long, list: String =
     setOnClickListener { load(enabled?.not()) }
     load(null)
 }
+
+internal fun org.json.JSONObject.followLabel(): String {
+    val episode = optJSONObject("resume") ?: return "已看完"
+    val next = "S%02dE%02d".format(episode.optInt("season_number"), episode.optInt("episode_number"))
+    val fresh = optInt("fresh")
+    val updates = if (fresh > 0) " · 新增 $fresh 集" else ""
+    return "$next · 未看 ${optInt("unseen")} 集$updates"
+}
